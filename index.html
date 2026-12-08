@@ -843,9 +843,9 @@ html[data-gg-theme] .gg-modal-card {
 
         <div class="runner-box" id="runnerSection">
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">
-  <button type="button" class=" active" id="tabRunner" onclick="switchMiniGame('runner')" style="font-size:11.5px;line-height:1.25;padding:9px 6px;">🎮 Game 1 • Galaxy Runner</button>
-  <button type="button" class="" id="tabShooter" onclick="switchMiniGame('shooter')" style="font-size:11.5px;line-height:1.25;padding:9px 6px;">🚀 Game 2 • Space Defender</button>
-  <button type="button" class="" id="tab3d" onclick="openMini3D()" style="font-size:11.5px;line-height:1.25;padding:9px 6px;">🌀 Game 3 • Helix 3D</button>
+  <button type="button" class=" active" id="tabRunner" onclick="event.stopPropagation();if(window.closeMini3D)closeMini3D();switchMiniGame('runner')" style="font-size:11.5px;line-height:1.25;padding:9px 6px;">🎮 Game 1 • Galaxy Runner</button>
+  <button type="button" class="" id="tabShooter" onclick="event.stopPropagation();if(window.closeMini3D)closeMini3D();switchMiniGame('shooter')" style="font-size:11.5px;line-height:1.25;padding:9px 6px;">🚀 Game 2 • Space Defender</button>
+  <button type="button" class="" id="tab3d" onclick="event.stopPropagation();openMini3D()" style="font-size:11.5px;line-height:1.25;padding:9px 6px;">🌀 Game 3 • Helix 3D</button>
 </div>
       <div id="paneRunner">
         <div class="runner-top"><span class="runner-title">🏃 Game 1 • Galaxy Runner</span><span class="runner-scores">HI <span id="hiScore">0000</span> &nbsp;|&nbsp; <span id="curScore">0000</span></span></div>
@@ -868,9 +868,10 @@ html[data-gg-theme] .gg-modal-card {
           </div>
         </div><div class="gg-canvas-wrap" id="wrap3d" style="display:none;position:relative;">
   <canvas id="canvas3d" width="460" height="240" style="width:100%;display:block;border-radius:12px;"></canvas>
+  <button type="button" id="mute3d" onclick="event.stopPropagation();toggleSfx3D()" style="position:absolute;top:8px;right:8px;z-index:6;background:rgba(15,23,42,0.75);border:1px solid rgba(56,189,248,0.35);color:#f8fafc;border-radius:8px;padding:4px 8px;font-size:12px;">🔊</button>
   <div class="gg-play-guard" id="guard3d">
     <div class="gg-guard-title" id="guard3dTitle">🌀 GALAXY HELIX 3D</div>
-    <button type="button" class="gg-guard-btn" id="btnStart3d" onclick="startMini3D()">▶ MULAI MAIN</button>
+    <button type="button" class="gg-guard-btn" id="btnStart3d" onclick="event.stopPropagation();startMini3D()">▶ MULAI MAIN</button>
     <div class="gg-guard-hint">Geser kiri-kanan putar menara 3D • Jatuhkan bola ke celah &amp; hindari merah</div>
   </div>
 </div>
@@ -3342,13 +3343,32 @@ ggInitUpgrade();
 
 
 
+
+
+
 (function(){
   const c=document.getElementById("canvas3d"); if(!c) return;
   const ctx=c.getContext("2d"), w3=document.getElementById("wrap3d"), g3=document.getElementById("guard3d");
-  const gTitle=document.getElementById("guard3dTitle"), bStart=document.getElementById("btnStart3d"), tab3=document.getElementById("tab3d");
-  const N=12, STEP=(Math.PI*2)/N, GAP_Y=74, TOP_Y=76;
-  let st="idle", sc=0, hi=Number(localStorage.getItem("gg_3d_hi")||0), rot=0, ballY=18, vy=0, combo=0, camY=0, targetCamY=0, shk=0, nextIdx=0, squash=1;
+  const gTitle=document.getElementById("guard3dTitle"), bStart=document.getElementById("btnStart3d"), tab3=document.getElementById("tab3d"), mBtn=document.getElementById("mute3d");
+  const N=12, STEP=(Math.PI*2)/N, GAP_Y=74, TOP_Y=76, AC=window.AudioContext||window.webkitAudioContext;
+  let actx=null, muted=false, st="idle", sc=0, hi=Number(localStorage.getItem("gg_3d_hi")||0), rot=0, ballY=18, vy=0, combo=0, camY=0, targetCamY=0, shk=0, nextIdx=0, squash=1;
   let floors=[], shatter=[], parts=[], trail=[], drag=false, lastX=0;
+
+  function sfx(tp, ex=0){
+    if(muted||!AC) return;
+    try{
+      if(!actx) actx=new AC();
+      if(actx.state==="suspended") actx.resume();
+      const t=actx.currentTime, o=actx.createOscillator(), g=actx.createGain();
+      o.connect(g); g.connect(actx.destination);
+      if(tp==="bounce"){o.type="triangle";o.frequency.setValueAtTime(230,t);o.frequency.exponentialRampToValueAtTime(390,t+0.08);g.gain.setValueAtTime(0.14,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.09);o.start(t);o.stop(t+0.09);}
+      else if(tp==="pass"){const f=Math.min(1200,520+ex*95);o.type="sine";o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.35,t+0.12);g.gain.setValueAtTime(0.16,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.13);o.start(t);o.stop(t+0.13);}
+      else if(tp==="smash"){o.type="sawtooth";o.frequency.setValueAtTime(210,t);o.frequency.exponentialRampToValueAtTime(48,t+0.22);g.gain.setValueAtTime(0.22,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.23);o.start(t);o.stop(t+0.23);}
+      else if(tp==="over"){o.type="sawtooth";o.frequency.setValueAtTime(310,t);o.frequency.linearRampToValueAtTime(75,t+0.35);g.gain.setValueAtTime(0.2,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.36);o.start(t);o.stop(t+0.36);}
+      else if(tp==="start"){o.type="triangle";o.frequency.setValueAtTime(440,t);o.frequency.setValueAtTime(554,t+0.06);o.frequency.setValueAtTime(659,t+0.12);g.gain.setValueAtTime(0.14,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.2);o.start(t);o.stop(t+0.2);}
+    }catch(e){}
+  }
+  window.toggleSfx3D=()=>{ muted=!muted; if(mBtn) mBtn.textContent=muted?"🔇":"🔊"; if(!muted) sfx("bounce"); };
 
   const sync=()=>{
     const h=document.getElementById("hiScore2")||document.getElementById("hiScore"), cur=document.getElementById("curScore2")||document.getElementById("curScore");
@@ -3359,10 +3379,7 @@ ggInitUpgrade();
     for(let k=0;k<gapLen;k++) arr[(gapStart+k)%N]=0;
     if(idx>0){
       const redCount=Math.min(3,1+Math.floor(idx/5));
-      for(let r=0;r<redCount;r++){
-        const pos=(gapStart+gapLen+1+r*3)%N;
-        if(arr[pos]===1) arr[pos]=2;
-      }
+      for(let r=0;r<redCount;r++){const pos=(gapStart+gapLen+1+r*3)%N;if(arr[pos]===1)arr[pos]=2;}
     }
     return {worldY:idx*GAP_Y, slices:arr, rotOff:0, spin:idx>5&&idx%3===0?(idx%2===0?0.015:-0.015):0};
   }
@@ -3373,6 +3390,7 @@ ggInitUpgrade();
   }
   window.closeMini3D=()=>{ if(st==="playing") st="idle"; if(w3) w3.style.display="none"; if(tab3){tab3.classList.remove("active");tab3.style.background="";tab3.style.color="";} };
   window.openMini3D=()=>{
+    if(typeof activeMini!=="undefined") activeMini="helix3d";
     ["wrapRunner","wrapShooter"].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display="none";});
     w3.style.display="block"; g3.style.display="flex"; st="idle"; gTitle.textContent="🌀 GALAXY HELIX 3D"; bStart.textContent="▶ MULAI MAIN";
     document.querySelectorAll("button").forEach(b=>{if(/Game [12]/i.test(b.textContent)){b.classList.remove("active");b.style.background="rgba(15,23,42,0.85)";b.style.color="#cbd5e1";}});
@@ -3383,9 +3401,18 @@ ggInitUpgrade();
     });
     initTower(); sync(); draw();
   };
-  document.querySelectorAll("button").forEach(b=>{if(/Game [12]/i.test(b.textContent))b.addEventListener("click",()=>{window.closeMini3D();b.style.background="";b.style.color="";});});
-  window.startMini3D=()=>{ initTower(); st="playing"; sc=0; g3.style.display="none"; c.style.touchAction="none"; sync(); loop(); };
-  c.addEventListener("pointerdown",e=>{if(st==="playing"){drag=true;lastX=e.clientX;}});
+  window.startMini3D=()=>{
+    if(typeof activeMini!=="undefined") activeMini="helix3d";
+    ["wrapRunner","wrapShooter"].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display="none";});
+    w3.style.display="block"; initTower(); st="playing"; sc=0; g3.style.display="none"; c.style.touchAction="none";
+    sfx("start"); sync(); loop();
+  };
+
+  ["pointerdown","touchstart","click"].forEach(ev=>{
+    w3.addEventListener(ev,e=>e.stopPropagation());
+    g3.addEventListener(ev,e=>e.stopPropagation());
+  });
+  c.addEventListener("pointerdown",e=>{e.stopPropagation();if(st==="playing"){drag=true;lastX=e.clientX;}});
   window.addEventListener("pointermove",e=>{if(st==="playing"&&drag){rot+=(e.clientX-lastX)*0.015;lastX=e.clientX;}});
   window.addEventListener("pointerup",()=>{drag=false;});
 
@@ -3421,24 +3448,14 @@ ggInitUpgrade();
 
     const f0=floors[0], shY=TOP_Y+(f0.worldY+34-camY), dist=Math.max(0.2,Math.min(1,1-(f0.worldY+26-ballY)/GAP_Y));
     ctx.fillStyle="rgba(0,0,0,0.4)"; ctx.beginPath(); ctx.ellipse(cx,shY,13*dist,4.5*dist,0,0,Math.PI*2); ctx.fill();
-
-    for(const t of trail){
-      const ty=TOP_Y+(t.y-camY);
-      ctx.fillStyle=t.col; ctx.globalAlpha=t.a*0.45;
-      ctx.beginPath(); ctx.arc(cx,ty,7*t.a,0,Math.PI*2); ctx.fill();
-    }
+    for(const t of trail){ctx.fillStyle=t.col;ctx.globalAlpha=t.a*0.45;ctx.beginPath();ctx.arc(cx,TOP_Y+(t.y-camY),7*t.a,0,Math.PI*2);ctx.fill();}
     ctx.globalAlpha=1;
 
     const by=TOP_Y+(ballY-camY);
     ctx.save(); ctx.translate(cx,by); ctx.scale(2-squash,squash);
     ctx.fillStyle=combo>=2?"#fbbf24":"#f8fafc"; ctx.beginPath(); ctx.arc(0,0,10,0,Math.PI*2); ctx.fill();
     ctx.strokeStyle=combo>=2?"#f97316":"#38bdf8"; ctx.lineWidth=2.5; ctx.stroke(); ctx.restore();
-
-    for(let i=parts.length-1;i>=0;i--){
-      const pt=parts[i]; pt.x+=pt.vx; pt.y+=pt.vy; pt.vy+=0.25; pt.l--;
-      ctx.fillStyle=pt.c; ctx.fillRect(pt.x,TOP_Y+(pt.y-camY),4,4);
-      if(pt.l<=0) parts.splice(i,1);
-    }
+    for(let i=parts.length-1;i>=0;i--){const pt=parts[i];pt.x+=pt.vx;pt.y+=pt.vy;pt.vy+=0.25;pt.l--;ctx.fillStyle=pt.c;ctx.fillRect(pt.x,TOP_Y+(pt.y-camY),4,4);if(pt.l<=0)parts.splice(i,1);}
     ctx.restore();
   }
   function loop(){
@@ -3452,10 +3469,7 @@ ggInitUpgrade();
 
     if(vy>3.2) trail.push({y:ballY,a:0.65,col:combo>=2?"#fbbf24":"#38bdf8"});
     for(let i=trail.length-1;i>=0;i--){trail[i].a-=0.065;if(trail[i].a<=0)trail.splice(i,1);}
-    for(let i=shatter.length-1;i>=0;i--){
-      const sh=shatter[i]; sh.exp+=3.4; sh.alp-=0.065; sh.worldY-=0.8;
-      if(sh.alp<=0) shatter.splice(i,1);
-    }
+    for(let i=shatter.length-1;i>=0;i--){const sh=shatter[i];sh.exp+=3.4;sh.alp-=0.065;sh.worldY-=0.8;if(sh.alp<=0)shatter.splice(i,1);}
 
     const active=floors[0], surfY=active.worldY+26;
     if(vy>0&&ballY>=surfY){
@@ -3464,18 +3478,18 @@ ggInitUpgrade();
       if(tile===0){
         shatter.push({worldY:active.worldY,slices:active.slices,rotOff:active.rotOff,exp:2,alp:0.95});
         floors.shift(); floors.push(makeFloor(nextIdx++));
-        sc+=10; combo++;
+        sc+=10; combo++; sfx("pass",combo);
       }else if(combo>=2){
         shatter.push({worldY:active.worldY,slices:active.slices,rotOff:active.rotOff,exp:6,alp:1});
         floors.shift(); floors.push(makeFloor(nextIdx++));
-        sc+=30; combo=0; shk=9; vy=-7.2; ballY=surfY-2; squash=0.7;
+        sc+=30; combo=0; shk=9; vy=-7.2; ballY=surfY-2; squash=0.7; sfx("smash");
         for(let k=0;k<16;k++) parts.push({x:c.width/2,y:surfY,vx:(Math.random()-0.5)*9,vy:-Math.random()*6,l:22,c:"#fbbf24"});
       }else if(tile===2){
-        st="gameover"; shk=12; if(sc>hi){hi=sc;localStorage.setItem("gg_3d_hi",String(hi));}
+        st="gameover"; shk=12; sfx("over"); if(sc>hi){hi=sc;localStorage.setItem("gg_3d_hi",String(hi));}
         for(let k=0;k<20;k++) parts.push({x:c.width/2,y:surfY,vx:(Math.random()-0.5)*10,vy:(Math.random()-0.5)*10,l:25,c:"#f43f5e"});
         sync(); draw(); gTitle.textContent="💥 GAME OVER • SKOR "+sc; bStart.textContent="↻ MAIN LAGI"; g3.style.display="flex"; return;
       }else{
-        ballY=surfY; vy=-7.8; combo=0; squash=0.72;
+        ballY=surfY; vy=-7.8; combo=0; squash=0.72; sfx("bounce");
         for(let k=0;k<7;k++) parts.push({x:c.width/2,y:surfY+4,vx:(Math.random()-0.5)*5,vy:-Math.random()*3,l:14,c:"#38bdf8"});
       }
     }
