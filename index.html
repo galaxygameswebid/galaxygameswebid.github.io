@@ -3689,5 +3689,41 @@ ggInitUpgrade();
 })();
 </script>
 
+
+<script id="ggArenaPatch">
+(function(){
+  const w1=document.getElementById("wrapRunner"), w2=document.getElementById("wrapShooter"), w3=document.getElementById("wrap3d");
+  if(w1 && w1.parentNode){
+    if(w2 && w2.parentNode!==w1.parentNode) w1.parentNode.insertBefore(w2, w1.nextSibling);
+    if(w3 && w3.parentNode!==w1.parentNode) w1.parentNode.insertBefore(w3, (w2||w1).nextSibling);
+  }
+  const origSwitch=window.ggSwitchGame;
+  window.ggSwitchGame=function(m){
+    if(origSwitch) origSwitch(m);
+    if(w1) w1.style.setProperty("display", m==="runner"?"block":"none", "important");
+    if(w2) w2.style.setProperty("display", m==="shooter"?"block":"none", "important");
+    if(w3) w3.style.setProperty("display", m==="helix3d"?"block":"none", "important");
+    if(m==="shooter"){
+      const gs=document.getElementById("guardShooter");
+      if(gs) gs.style.setProperty("display", "flex", "important");
+    }
+    if(m==="helix3d"){
+      const g3=document.getElementById("guard3d");
+      if(g3) g3.style.setProperty("display", "flex", "important");
+    }
+  };
+  const origStart3D=window.startMini3D;
+  window.startMini3D=function(){
+    if(w1) w1.style.setProperty("display", "none", "important");
+    if(w2) w2.style.setProperty("display", "none", "important");
+    if(w3) w3.style.setProperty("display", "block", "important");
+    const g3=document.getElementById("guard3d");
+    if(g3) g3.style.setProperty("display", "none", "important");
+    if(origStart3D) origStart3D();
+  };
+  setTimeout(()=>window.ggSwitchGame("runner"), 120);
+})();
+</script>
+
 </body>
 </html>
