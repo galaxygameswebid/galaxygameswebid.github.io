@@ -3499,5 +3499,121 @@ ggInitUpgrade();
 })();
 
 </script>
+
+<style id="ggAiStyle">
+  #ggAiFab{position:fixed;right:16px;bottom:18px;z-index:9990;display:flex;align-items:center;gap:7px;padding:11px 15px;border:none;border-radius:999px;background:linear-gradient(135deg,#38bdf8,#6366f1);color:#fff;font-weight:700;font-size:12.5px;box-shadow:0 8px 24px rgba(56,189,248,.35);cursor:pointer}
+  #ggAiBox{position:fixed;right:14px;bottom:72px;z-index:9991;width:min(350px,calc(100vw - 28px));max-height:72vh;display:none;flex-direction:column;background:#0b1120;border:1px solid rgba(56,189,248,.35);border-radius:16px;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,.65);font-family:inherit;color:#f8fafc}
+  #ggAiBox.open{display:flex}
+  .gg-ai-hd{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;background:linear-gradient(135deg,rgba(56,189,248,.18),rgba(99,102,241,.22));border-bottom:1px solid rgba(148,163,184,.16)}
+  .gg-ai-hd b{font-size:13px;display:block}.gg-ai-hd small{font-size:10.5px;color:#94a3b8}
+  #ggAiClose{background:rgba(15,23,42,.7);border:1px solid rgba(148,163,184,.25);color:#cbd5e1;border-radius:8px;padding:4px 9px;font-size:12px;cursor:pointer}
+  #ggAiMsgs{padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;max-height:44vh;font-size:12.5px;line-height:1.45}
+  .gg-m{padding:9px 11px;border-radius:12px;max-width:90%;word-wrap:break-word}
+  .gg-m.bot{background:rgba(30,41,59,.9);border:1px solid rgba(56,189,248,.2);align-self:flex-start}
+  .gg-m.usr{background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;align-self:flex-end}
+  .gg-ai-jump{display:inline-block;margin-top:6px;padding:5px 9px;border-radius:8px;background:rgba(56,189,248,.18);border:1px solid rgba(56,189,248,.4);color:#7dd3fc;font-size:11px;font-weight:600;cursor:pointer}
+  .gg-ai-chips{display:flex;gap:6px;overflow-x:auto;padding:7px 10px;border-top:1px solid rgba(148,163,184,.12);background:#070c18}
+  .gg-ai-chips button{white-space:nowrap;padding:5px 9px;border-radius:999px;border:1px solid rgba(56,189,248,.3);background:rgba(15,23,42,.9);color:#bae6fd;font-size:11px;cursor:pointer}
+  .gg-ai-in{display:flex;gap:6px;padding:9px 10px;background:#070c18;border-top:1px solid rgba(148,163,184,.15)}
+  #ggAiInput{flex:1;background:#0f172a;border:1px solid rgba(148,163,184,.25);border-radius:10px;padding:8px 10px;color:#f8fafc;font-size:12.5px;outline:none}
+  #ggAiSend{padding:8px 13px;border:none;border-radius:10px;background:#38bdf8;color:#04050f;font-weight:700;font-size:12px;cursor:pointer}
+</style>
+<div id="ggAiWidget">
+  <button type="button" id="ggAiFab">🤖 Tanya AI</button>
+  <div id="ggAiBox">
+    <div class="gg-ai-hd">
+      <div><b>🤖 Asisten AI GALAXY GAMES</b><small>Cek Spek HP • Panduan Pasang • Cari Game</small></div>
+      <button type="button" id="ggAiClose">✕</button>
+    </div>
+    <div id="ggAiMsgs"></div>
+    <div class="gg-ai-chips">
+      <button type="button" data-q="Cek kecocokan spek HP saya">📱 Cek Spek HP</button>
+      <button type="button" data-q="Cara pasang APK dan Data di ZArchiver">📂 Cara Pasang</button>
+      <button type="button" data-q="Tips settingan biar lancar 60 FPS">⚡ Anti Lag</button>
+      <button type="button" data-q="Daftar semua game di portal">🎮 Daftar Game</button>
+    </div>
+    <form class="gg-ai-in" id="ggAiForm">
+      <input type="text" id="ggAiInput" placeholder="Tanya spek HP, cara ekstrak, atau game..." autocomplete="off" />
+      <button type="submit" id="ggAiSend">Kirim</button>
+    </form>
+  </div>
+</div>
+
+<script id="ggAiScript">
+(function(){
+  const fab=document.getElementById("ggAiFab"), box=document.getElementById("ggAiBox"), cls=document.getElementById("ggAiClose");
+  const msgs=document.getElementById("ggAiMsgs"), form=document.getElementById("ggAiForm"), inp=document.getElementById("ggAiInput");
+  if(!fab||!box) return;
+
+  function getSpec(){
+    let gpu="GPU Standar";
+    try{
+      const cv=document.createElement("canvas"), gl=cv.getContext("webgl")||cv.getContext("experimental-webgl");
+      const dbg=gl&&gl.getExtension("WEBGL_debug_renderer_info");
+      if(dbg) gpu=gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
+    }catch(e){}
+    const ram=navigator.deviceMemory||0, cores=navigator.hardwareConcurrency||0;
+    const mid=/g57|g76|g77|g78|g610|g715|adreno\s*(6[1-9]\d|7\d\d)/i.test(gpu);
+    const high=/g77|g78|g610|g715|adreno\s*(6[5-9]\d|7\d\d)/i.test(gpu);
+    return {gpu, ram, cores, tier: high?"high":(mid?"mid":"entry")};
+  }
+
+  function getGames(){
+    return Array.from(document.querySelectorAll(".card")).map(el=>{
+      const t=(el.querySelector(".card-title")?.textContent||"").trim();
+      const s=(el.querySelector(".card-sub")?.textContent||"").trim();
+      const p=(el.querySelector(".pill")?.textContent||"").trim();
+      return {el, t, s, p, heavy:/burst|storm 3|native pc|berat/i.test(t+" "+p)};
+    }).filter(g=>g.t);
+  }
+
+  function addMsg(htmlText, who="bot", jumpEl=null){
+    const d=document.createElement("div");
+    d.className="gg-m "+who;
+    d.innerHTML=htmlText;
+    if(jumpEl){
+      const b=document.createElement("button");
+      b.type="button"; b.className="gg-ai-jump"; b.textContent="📍 Lihat Kartu Game";
+      b.onclick=()=>{ box.classList.remove("open"); jumpEl.scrollIntoView({behavior:"smooth",block:"center"}); jumpEl.style.outline="2px solid #38bdf8"; setTimeout(()=>jumpEl.style.outline="",2000); };
+      d.appendChild(document.createElement("br")); d.appendChild(b);
+    }
+    msgs.appendChild(d); msgs.scrollTop=msgs.scrollHeight;
+  }
+
+  function answer(raw){
+    const q=raw.toLowerCase().trim(), sp=getSpec(), games=getGames();
+    const hit=games.find(g=>q.includes(g.t.toLowerCase())||g.t.toLowerCase().split(/[\s:]+/).some(w=>w.length>3&&q.includes(w)));
+    if(hit){
+      const ok=sp.tier!=="entry"||!hit.heavy;
+      const verdict=ok?"✅ <b>Lancar di HP kamu</b> (gunakan setting Low–Medium & cooler jika main lama).":"⚠️ <b>Cukup berat di HP kamu</b> — wajib pakai setting Low & pendingin HP.";
+      return addMsg(`<b>🎮 ${hit.t}</b><br><small>${hit.p} • ${hit.s}</small><br><br>Deteksi GPU kamu: <b>${sp.gpu}</b><br>${verdict}`, "bot", hit.el);
+    }
+    if(/spek|hp|kuat|cocok|lancar|ram|gpu|chipset/.test(q)){
+      const list=games.map(g=>`• ${g.t}: <b>${(sp.tier!=="entry"||!g.heavy)?"Cocok":"Berat (Wajib Low)"}</b>`).join("<br>");
+      return addMsg(`<b>📱 Hasil Scan HP Kamu:</b><br>• GPU: <b>${sp.gpu}</b><br>• RAM / Core: <b>${sp.ram?sp.ram+" GB":"~"} / ${sp.cores||"?"} Core</b><br><br><b>Kecocokan Game di Portal:</b><br>${list||"Belum ada kartu game."}`);
+    }
+    if(/pasang|ekstrak|zarchiver|obb|data|save|install|cara/.test(q)){
+      return addMsg(`<b>📂 Panduan Pasang Game di ZArchiver:</b><br>1. <b>APK + Data digabung:</b> Langsung install file APK-nya.<br>2. <b>APK & Data terpisah:</b> Install APK dulu (jangan dibuka), lalu ekstrak file Data ke <code>Android/data</code> atau <code>Android/obb</code>.<br>3. <b>Save Data:</b> Ekstrak ke folder save game lalu timpa (<i>Replace</i>).`);
+    }
+    if(/lag|patah|fps|setting|panas|cooler|helio/.test(q)){
+      return addMsg(`<b>⚡ Tips Anti-Lag & Stabil FPS:</b><br>• Turunkan <i>Shadow</i> & resolusi ke <b>Low</b>.<br>• Tutup aplikasi latar belakang sebelum buka game.<br>• Pakai <b>phone cooler</b> agar chipset (seperti Helio G99/G100) tidak throttling saat main atau rekam layar.`);
+    }
+    if(/daftar|list|semua|game apa/.test(q)){
+      const list=games.map((g,i)=>`${i+1}. <b>${g.t}</b> (${g.p})`).join("<br>");
+      return addMsg(`<b>🎮 Katalog Game Saat Ini (${games.length} Game):</b><br>${list}<br><br>Ketik nama gamenya untuk cek kecocokan di HP kamu!`);
+    }
+    if(/wa|whatsapp|semestagames|youtube|channel|request|error/.test(q)){
+      return addMsg(`<b>📢 Komunitas Resmi GALAXY GAMES:</b><br>• YouTube: <b>@galaxygamesofficial_1</b><br>• Saluran WhatsApp: <b>SemestaGames</b><br>• Untuk request game atau lapor link error, gunakan formulir di bagian paling bawah halaman ini.`);
+    }
+    return addMsg(`Halo! Saya <b>Asisten AI GALAXY GAMES</b>. Kamu bisa tanya:<br>• <i>"Cek spek HP saya"</i><br>• <i>"Cara pasang APK & Data"</i><br>• Atau ketik langsung nama game seperti <b>Naruto</b>, <b>Downhill</b>, atau <b>Most Wanted</b>.`);
+  }
+
+  fab.onclick=()=>{ box.classList.toggle("open"); if(msgs.children.length===0) answer("halo"); };
+  cls.onclick=()=>box.classList.remove("open");
+  form.onsubmit=e=>{ e.preventDefault(); const v=inp.value.trim(); if(!v) return; addMsg(v,"usr"); inp.value=""; setTimeout(()=>answer(v),180); };
+  box.querySelectorAll(".gg-ai-chips button").forEach(b=>b.onclick=()=>{ const q=b.dataset.q; addMsg(q,"usr"); setTimeout(()=>answer(q),180); });
+})();
+</script>
+
 </body>
 </html>
