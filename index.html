@@ -959,7 +959,7 @@ html[data-gg-theme] .gg-modal-card {
     
     <div class="req-box" id="requestSection">
       <div style="font-size:0.86rem;font-weight:800;color:#f8fafc;">📩 Request Game / Lapor Link Error</div>
-      <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Pesanmu langsung masuk ke database Admin GALAXY GAMES</div>
+      <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Pesanmu langsung masuk ke Gmail Admin GALAXY GAMES</div>
       <form onsubmit="ggSubmitReq(event)">
         <select id="ggReqType" class="req-input">
           <option value="Request Game">🎮 Request Game Portingan / Emulator</option>
@@ -3722,6 +3722,107 @@ ggInitUpgrade();
     if(origStart3D) origStart3D();
   };
   setTimeout(()=>window.ggSwitchGame("runner"), 120);
+})();
+</script>
+
+
+<script id="ggGmailScript">
+(function(){
+  const ADMIN_EMAIL = "dizkyprawira511@gmail.com";
+  const ENDPOINT = "https://formsubmit.co/ajax/" + ADMIN_EMAIL;
+  let lastSig = "";
+  let lastTs = 0;
+
+  function showToast(msg){
+    let t = document.getElementById("ggGmailToast");
+    if(!t){
+      t = document.createElement("div");
+      t.id = "ggGmailToast";
+      t.style.cssText = "position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:99999;background:#0f172a;color:#e0f2fe;border:1px solid rgba(56,189,248,.45);padding:10px 16px;border-radius:12px;font-size:12px;font-weight:700;box-shadow:0 10px 25px rgba(0,0,0,.45);max-width:90vw;text-align:center;transition:opacity .25s;";
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.style.opacity = "1";
+    clearTimeout(t._tm);
+    t._tm = setTimeout(()=>{ t.style.opacity = "0"; }, 3600);
+  }
+
+  function sendToGmail(subject, fields){
+    const sig = subject + "|" + JSON.stringify(fields);
+    const now = Date.now();
+    if(sig === lastSig && (now - lastTs) < 4000) return;
+    lastSig = sig;
+    lastTs = now;
+
+    const payload = Object.assign({
+      _subject: subject,
+      _template: "table",
+      _captcha: "false"
+    }, fields, {
+      "Waktu Kirim": new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB",
+      "Halaman Web": location.href
+    });
+
+    fetch(ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      body: JSON.stringify(payload)
+    })
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .then(() => showToast("📩 Pesan berhasil diteruskan ke Gmail Admin!"))
+    .catch(() => {});
+  }
+
+  document.addEventListener("click", function(e){
+    const btn = e.target.closest("button, a");
+    if(!btn) return;
+    const btnTxt = (btn.textContent || "").trim().toLowerCase();
+
+    // 1. Tangkap klik tombol "Kirim ke Admin" pada form Request / Lapor Link Error
+    if(btnTxt.includes("kirim ke admin")){
+      const box = btn.closest(".card, form, section, div") || document;
+      const sel = box.querySelector("select");
+      const inputs = Array.from(box.querySelectorAll("input, textarea"));
+      const jenis = sel ? (sel.options[sel.selectedIndex]?.text || sel.value).trim() : "Request Game / Lapor Link";
+      const gameName = (inputs[0]?.value || "").trim();
+      const deviceInfo = (inputs[1]?.value || "").trim();
+      const extraNote = (inputs[2]?.value || "").trim();
+
+      if(!gameName) return;
+
+      const isError = jenis.toLowerCase().includes("error") || jenis.toLowerCase().includes("lapor");
+      const subj = isError
+        ? "[GALAXY GAMES] Lapor Link Error: " + gameName
+        : "[GALAXY GAMES] Request Game: " + gameName;
+
+      const data = {
+        "Kategori": jenis,
+        "Nama Game": gameName,
+        "Tipe HP / Chipset": deviceInfo || "-"
+      };
+      if(extraNote) data["Catatan Tambahan"] = extraNote;
+
+      sendToGmail(subj, data);
+      return;
+    }
+
+    // 2. Tangkap klik tombol "Lapor Link" di kartu masing-masing game
+    if(btnTxt.includes("lapor link")){
+      const card = btn.closest(".card");
+      if(!card) return;
+      const gameTitle = (card.querySelector(".card-title")?.textContent || "Game Tidak Diketahui").trim();
+      const pillInfo = (card.querySelector(".pill")?.textContent || "-").trim();
+
+      sendToGmail("[GALAXY GAMES] Lapor Link Error: " + gameTitle, {
+        "Kategori": "Lapor Link Error (Tombol Kartu Game)",
+        "Nama Game": gameTitle,
+        "Info Versi / Kategori": pillInfo
+      });
+    }
+  }, true);
 })();
 </script>
 
