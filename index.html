@@ -3989,5 +3989,102 @@ ggInitUpgrade();
   }, true);
 })();
 </script>
+<script>
+(function() {
+  const GG_AI_WORKER_URL = "https://curly-dawn-bbdf.dizkyprawira511.workers.dev";
+
+  function getDeviceSafe() {
+    try {
+      if (typeof detectDevice === "function") return detectDevice();
+    } catch (_) {}
+    return {
+      gpu: "",
+      ram: navigator.deviceMemory || 0,
+      cores: navigator.hardwareConcurrency || 0,
+      tier: "entry"
+    };
+  }
+
+  function getGamesSafe() {
+    try {
+      if (typeof getGames === "function") {
+        return getGames().map(g => ({ t: g.t, s: g.s, p: g.p, heavy: !!g.heavy }));
+      }
+    } catch (_) {}
+    return Array.from(document.querySelectorAll(".card")).map(el => ({
+      t: (el.querySelector(".card-title")?.textContent || "").trim(),
+      s: (el.querySelector(".card-sub")?.textContent || "").trim(),
+      p: (el.querySelector(".pill")?.textContent || "").trim(),
+      heavy: false
+    })).filter(g => g.t);
+  }
+
+  function appendBotMessage(htmlText) {
+    try {
+      if (typeof addMsg === "function") {
+        addMsg(htmlText, "bot");
+        return;
+      }
+    } catch (_) {}
+    const box = document.querySelector("#ggAiMsgs, .gg-ai-msgs, #ggAiBox");
+    if (box) {
+      const div = document.createElement("div");
+      div.className = "gg-m bot";
+      div.innerHTML = htmlText;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+  }
+
+  async function handleAiAsk(e) {
+    const sendBtn = document.getElementById("ggAiSend");
+    const inputEl = document.getElementById("ggAiInput");
+    if (!sendBtn || !inputEl) return;
+
+    const query = inputEl.value.trim();
+    if (!query) return;
+
+    if (e) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+
+    inputEl.value = "";
+    appendBotMessage("🔎 Menganalisis & mencari data spek untuk: <b>" + query.replace(/</g, "&lt;") + "</b>...");
+
+    try {
+      const res = await fetch(GG_AI_WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: query,
+          device: getDeviceSafe(),
+          games: getGamesSafe()
+        })
+      });
+      const data = await res.json();
+      if (data && data.ok && data.reply) {
+        appendBotMessage(data.reply);
+      } else {
+        appendBotMessage("⚠️ Data pencarian belum tersedia saat ini. Coba ketik ulang nama chipset/HP atau game yang ingin dicek.");
+      }
+    } catch (_) {
+      appendBotMessage("⚠️ Koneksi ke layanan analisis spek sedang gangguan. Coba beberapa saat lagi ya.");
+    }
+  }
+
+  document.addEventListener("click", function(e) {
+    if (e.target && (e.target.id === "ggAiSend" || e.target.closest("#ggAiSend"))) {
+      handleAiAsk(e);
+    }
+  }, true);
+
+  document.addEventListener("keydown", function(e) {
+    if (e.key === "Enter" && e.target && e.target.id === "ggAiInput") {
+      handleAiAsk(e);
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
