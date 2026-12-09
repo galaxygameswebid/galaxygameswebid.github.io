@@ -1069,6 +1069,28 @@ html[data-gg-theme] .gg-modal-card {
   }, true);
 })();
 </script>
+<script>
+(function() {
+  function cleanGmailLabel() {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (/meneruskan ke gmail/i.test(node.nodeValue)) {
+        node.nodeValue = node.nodeValue.replace(/meneruskan ke gmail\s*(admin)?\s*(\.\.\.)?/gi, "Mengirim ke Discord Admin...");
+        const el = node.parentElement;
+        if (el && el.children.length === 0 && /mengirim ke discord admin/i.test(el.textContent)) {
+          el.style.display = "none";
+        }
+      }
+    }
+  }
+  document.addEventListener("click", function() {
+    setTimeout(cleanGmailLabel, 10);
+    setTimeout(cleanGmailLabel, 150);
+  }, true);
+  setInterval(cleanGmailLabel, 800);
+})();
+</script>
 </body>
 
 </html>
