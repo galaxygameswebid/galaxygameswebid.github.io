@@ -3833,7 +3833,7 @@ ggInitUpgrade();
     params.append("Waktu Kirim", new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB");
     params.append("Halaman Web", location.href);
 
-    setStatus(anchorBtn, "⏳ Meneruskan ke Gmail Admin...", "wait");
+    setStatus(anchorBtn, "⏳ Meneruskan pesan ke admin...", "wait");
     const res = await postWithRetry(params.toString(), 2);
     if(res.ok){
       setStatus(anchorBtn, "📩 Berhasil masuk ke Notifikasi Discord Admin GALAXY GAMES!", "ok");
