@@ -3727,55 +3727,159 @@ ggInitUpgrade();
 
 
 
+
 <script id="ggGmailScript">
 (function(){
-  const ADMIN_EMAIL = "f9aae3fb565ae44f5b1767d3ee3929c5";
-  const ENDPOINT = "https://formsubmit.co/ajax/" + ADMIN_EMAIL;
+  const AJAX_URL = "https://formsubmit.co/ajax/f9aae3fb565ae44f5b1767d3ee3929c5";
+  const FORM_URL = "https://formsubmit.co/f9aae3fb565ae44f5b1767d3ee3929c5";
   let lastSig = "";
   let lastTs = 0;
+  let lastTyped = { game: "", device: "", note: "" };
 
-  function showToast(msg){
-    let t = document.getElementById("ggGmailToast");
-    if(!t){
-      t = document.createElement("div");
-      t.id = "ggGmailToast";
-      t.style.cssText = "position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:99999;background:#0f172a;color:#e0f2fe;border:1px solid rgba(56,189,248,.45);padding:10px 16px;border-radius:12px;font-size:12px;font-weight:700;box-shadow:0 10px 25px rgba(0,0,0,.45);max-width:90vw;text-align:center;transition:opacity .25s;";
-      document.body.appendChild(t);
+  function setStatus(anchorBtn, text, ok){
+    let el = document.getElementById("ggGmailStatus");
+    if(!el){
+      el = document.createElement("div");
+      el.id = "ggGmailStatus";
+      el.style.cssText = "margin-top:8px;padding:9px 12px;border-radius:10px;font-size:12px;font-weight:700;text-align:center;line-height:1.4;";
+      if(anchorBtn && anchorBtn.parentElement){
+        anchorBtn.parentElement.appendChild(el);
+      } else {
+        document.body.appendChild(el);
+      }
     }
-    t.textContent = msg;
-    t.style.opacity = "1";
-    clearTimeout(t._tm);
-    t._tm = setTimeout(()=>{ t.style.opacity = "0"; }, 3600);
+    el.style.background = ok ? "rgba(16,185,129,.18)" : "rgba(245,158,11,.18)";
+    el.style.border = ok ? "1px solid rgba(16,185,129,.5)" : "1px solid rgba(245,158,11,.5)";
+    el.style.color = ok ? "#6ee7b7" : "#fcd34d";
+    el.textContent = text;
   }
 
-  function sendToGmail(subject, fields){
-    const sig = subject + "|" + JSON.stringify(fields);
+  document.addEventListener("input", function(e){
+    const el = e.target;
+    if(!el || !el.matches("input, textarea")) return;
+    const ph = (el.placeholder || "").toLowerCase();
+    const val = (el.value || "").trim();
+    if(ph.includes("nama game") || ph.includes("gta") || ph.includes("contoh")){
+      lastTyped.game = val;
+    } else if(ph.includes("hp") || ph.includes("chipset") || ph.includes("helio")){
+      lastTyped.device = val;
+    } else if(val){
+      lastTyped.note = val;
+    }
+  }, true);
+
+  function submitViaIframe(fields){
+    let ifr = document.getElementById("ggHiddenFrame");
+    if(!ifr){
+      ifr = document.createElement("iframe");
+      ifr.id = "ggHiddenFrame";
+      ifr.name = "ggHiddenFrame";
+      ifr.style.display = "none";
+      document.body.appendChild(ifr);
+    }
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = FORM_URL;
+    form.target = "ggHiddenFrame";
+    form.style.display = "none";
+    Object.keys(fields).forEach(k => {
+      const inp = document.createElement("input");
+      inp.type = "hidden";
+      inp.name = k;
+      inp.value = fields[k];
+      form.appendChild(inp);
+    });
+    document.body.appendChild(form);
+    form.submit();
+    setTimeout(() => form.remove(), 3000);
+  }
+
+  function sendToGmail(subject, data, anchorBtn){
+    const sig = subject + "|" + JSON.stringify(data);
     const now = Date.now();
     if(sig === lastSig && (now - lastTs) < 4000) return;
     lastSig = sig;
     lastTs = now;
 
-    const payload = Object.assign({
+    const allFields = Object.assign({
       _subject: subject,
       _template: "table",
       _captcha: "false"
-    }, fields, {
+    }, data, {
       "Waktu Kirim": new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB",
       "Halaman Web": location.href
     });
 
-    fetch(ENDPOINT, {
+    const bodyParams = new URLSearchParams();
+    Object.keys(allFields).forEach(k => bodyParams.append(k, allFields[k]));
+
+    setStatus(anchorBtn, "⏳ Mengirim ke Gmail Admin...", false);
+
+    fetch(AJAX_URL, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
+        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
         "Accept": "application/json"
       },
-      body: JSON.stringify(payload)
+      body: bodyParams.toString()
     })
-    .then(r => r.ok ? r.json() : Promise.reject())
-    .then(() => showToast("📩 Pesan berhasil diteruskan ke Gmail Admin!"))
-    .catch(() => {});
+    .then(async r => {
+      const res = await r.json().catch(() => ({}));
+      if(r.ok && (res.success === "true" || res.success === true)){
+        setStatus(anchorBtn, "📩 Berhasil masuk ke Gmail Admin GALAXY GAMES!", true);
+        lastTyped = { game: "", device: "", note: "" };
+      } else {
+        submitViaIframe(allFields);
+        setStatus(anchorBtn, "📩 Diteruskan ke Gmail Admin (via jalur cadangan)!", true);
+      }
+    })
+    .catch(() => {
+      submitViaIframe(allFields);
+      setStatus(anchorBtn, "📩 Diteruskan ke Gmail Admin (via jalur cadangan)!", true);
+    });
   }
+
+  function handleAdminSubmit(btn){
+    let box = btn.parentElement;
+    while(box && box !== document.body && !box.querySelector("input, textarea")){
+      box = box.parentElement;
+    }
+    if(!box) box = document;
+
+    const sel = box.querySelector("select");
+    const inputs = Array.from(box.querySelectorAll("input, textarea"));
+    const jenis = sel ? (sel.options[sel.selectedIndex]?.text || sel.value).trim() : "Request Game / Lapor Link";
+    const gameName = (inputs[0]?.value || "").trim() || lastTyped.game;
+    const deviceInfo = (inputs[1]?.value || "").trim() || lastTyped.device;
+    const extraNote = (inputs[2]?.value || "").trim() || lastTyped.note;
+
+    if(!gameName){
+      setStatus(btn, "⚠️ Isi nama game dulu sebelum mengirim ke Gmail.", false);
+      return;
+    }
+
+    const isError = jenis.toLowerCase().includes("error") || jenis.toLowerCase().includes("lapor");
+    const subj = isError
+      ? "[GALAXY GAMES] Lapor Link Error: " + gameName
+      : "[GALAXY GAMES] Request Game: " + gameName;
+
+    const data = {
+      "Kategori": jenis,
+      "Nama Game": gameName,
+      "Tipe HP / Chipset": deviceInfo || "-"
+    };
+    if(extraNote) data["Catatan Tambahan"] = extraNote;
+
+    sendToGmail(subj, data, btn);
+  }
+
+  document.addEventListener("pointerdown", function(e){
+    const btn = e.target.closest("button, a");
+    if(!btn) return;
+    if((btn.textContent || "").trim().toLowerCase().includes("kirim ke admin")){
+      handleAdminSubmit(btn);
+    }
+  }, true);
 
   document.addEventListener("click", function(e){
     const btn = e.target.closest("button, a");
@@ -3783,34 +3887,7 @@ ggInitUpgrade();
     const btnTxt = (btn.textContent || "").trim().toLowerCase();
 
     if(btnTxt.includes("kirim ke admin")){
-      let box = btn.parentElement;
-      while(box && box !== document.body && !box.querySelector("input, textarea")){
-        box = box.parentElement;
-      }
-      if(!box) box = document;
-
-      const sel = box.querySelector("select");
-      const inputs = Array.from(box.querySelectorAll("input, textarea"));
-      const jenis = sel ? (sel.options[sel.selectedIndex]?.text || sel.value).trim() : "Request Game / Lapor Link";
-      const gameName = (inputs[0]?.value || "").trim();
-      const deviceInfo = (inputs[1]?.value || "").trim();
-      const extraNote = (inputs[2]?.value || "").trim();
-
-      if(!gameName) return;
-
-      const isError = jenis.toLowerCase().includes("error") || jenis.toLowerCase().includes("lapor");
-      const subj = isError
-        ? "[GALAXY GAMES] Lapor Link Error: " + gameName
-        : "[GALAXY GAMES] Request Game: " + gameName;
-
-      const data = {
-        "Kategori": jenis,
-        "Nama Game": gameName,
-        "Tipe HP / Chipset": deviceInfo || "-"
-      };
-      if(extraNote) data["Catatan Tambahan"] = extraNote;
-
-      sendToGmail(subj, data);
+      handleAdminSubmit(btn);
       return;
     }
 
@@ -3824,7 +3901,7 @@ ggInitUpgrade();
         "Kategori": "Lapor Link Error (Tombol Kartu Game)",
         "Nama Game": gameTitle,
         "Info Versi / Kategori": pillInfo
-      });
+      }, btn);
     }
   }, true);
 })();
