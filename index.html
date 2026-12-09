@@ -969,7 +969,7 @@ html[data-gg-theme] .gg-modal-card {
     
     <div class="req-box" id="requestSection">
       <div style="font-size:0.86rem;font-weight:800;color:#f8fafc;">📩 Request Game / Lapor Link Error</div>
-      <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Pesanmu langsung masuk ke Gmail Admin GALAXY GAMES</div>
+      <div style="font-size:0.74rem;color:#94a3b8;margin-top:2px;">Pesanmu langsung masuk ke Notifikasi Discord Admin GALAXY GAMES</div>
       <form onsubmit="ggSubmitReq(event)">
         <select id="ggReqType" class="req-input">
           <option value="Request Game">🎮 Request Game Portingan / Emulator</option>
@@ -3836,7 +3836,7 @@ ggInitUpgrade();
     setStatus(anchorBtn, "⏳ Meneruskan ke Gmail Admin...", "wait");
     const res = await postWithRetry(params.toString(), 2);
     if(res.ok){
-      setStatus(anchorBtn, "📩 Berhasil masuk ke Gmail Admin GALAXY GAMES!", "ok");
+      setStatus(anchorBtn, "📩 Berhasil masuk ke Notifikasi Discord Admin GALAXY GAMES!", "ok");
     } else {
       setStatus(anchorBtn, "⚠️ Gagal kirim ke Gmail: " + res.msg, "err");
     }
@@ -3915,5 +3915,79 @@ ggInitUpgrade();
 })();
 </script>
 
+<script>
+(function() {
+  const DISCORD_WEBHOOK = "https://discord.com/api/webhooks/1580248494680313980/JSSK9z4UeDqFNarInZ2KH_iNb_XqrtgwWKhf5gg7Mk7QzPrurLHS_Gc84hVLUZ-OHnVl";
+
+  function findForm() {
+    const btns = Array.from(document.querySelectorAll("button, a, input[type='button'], input[type='submit']"));
+    const sendBtn = btns.find(el => /kirim ke admin/i.test((el.textContent || el.value || "")));
+    if (!sendBtn) return { sendBtn: null, container: null };
+    const container = sendBtn.closest(".req-box, form, .card, section, div") || sendBtn.parentElement;
+    return { sendBtn, container };
+  }
+
+  document.addEventListener("click", async function(e) {
+    const target = e.target.closest("button, a, input[type='button'], input[type='submit']");
+    if (!target || !/kirim ke admin/i.test((target.textContent || target.value || ""))) return;
+
+    const { sendBtn, container } = findForm();
+    if (!sendBtn || !container) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const sel = container.querySelector("select");
+    const fields = Array.from(container.querySelectorAll("input:not([type='hidden']):not([type='button']):not([type='submit']), textarea"));
+    const jenis = sel ? (sel.options[sel.selectedIndex]?.text || sel.value || "Request / Lapor") : "Request / Lapor";
+    const game = fields[0] ? fields[0].value.trim() : "";
+    const hp = fields[1] ? fields[1].value.trim() : "-";
+
+    if (!game) {
+      alert("Isi nama game atau keterangan link error terlebih dahulu!");
+      return;
+    }
+
+    const origHtml = sendBtn.innerHTML;
+    sendBtn.innerHTML = "⏳ Mengirim ke Discord...";
+    sendBtn.disabled = true;
+
+    const payload = {
+      username: "GalaxyBot",
+      embeds: [{
+        title: "📩 Laporan / Request Baru Masuk!",
+        color: 5793266,
+        fields: [
+          { name: "📌 Kategori", value: jenis, inline: false },
+          { name: "🎮 Nama Game / Keterangan", value: game, inline: false },
+          { name: "📱 Tipe HP / Chipset", value: hp || "-", inline: false }
+        ],
+        footer: { text: "galaxygameswebid.github.io" },
+        timestamp: new Date().toISOString()
+      }]
+    };
+
+    try {
+      const res = await fetch(DISCORD_WEBHOOK, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok || res.status === 204) {
+        alert("✅ Terkirim! Pesan sudah masuk ke notifikasi Discord Admin.");
+        fields.forEach(inp => { inp.value = ""; });
+      } else {
+        alert("❌ Gagal mengirim ke Discord (Kode: " + res.status + ").");
+      }
+    } catch (err) {
+      alert("❌ Koneksi bermasalah, coba lagi.");
+    } finally {
+      sendBtn.innerHTML = origHtml;
+      sendBtn.disabled = false;
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
