@@ -3726,6 +3726,7 @@ ggInitUpgrade();
 </script>
 
 
+
 <script id="ggGmailScript">
 (function(){
   const ADMIN_EMAIL = "dizkyprawira511@gmail.com";
@@ -3781,9 +3782,13 @@ ggInitUpgrade();
     if(!btn) return;
     const btnTxt = (btn.textContent || "").trim().toLowerCase();
 
-    // 1. Tangkap klik tombol "Kirim ke Admin" pada form Request / Lapor Link Error
     if(btnTxt.includes("kirim ke admin")){
-      const box = btn.closest(".card, form, section, div") || document;
+      let box = btn.parentElement;
+      while(box && box !== document.body && !box.querySelector("input, textarea")){
+        box = box.parentElement;
+      }
+      if(!box) box = document;
+
       const sel = box.querySelector("select");
       const inputs = Array.from(box.querySelectorAll("input, textarea"));
       const jenis = sel ? (sel.options[sel.selectedIndex]?.text || sel.value).trim() : "Request Game / Lapor Link";
@@ -3809,7 +3814,6 @@ ggInitUpgrade();
       return;
     }
 
-    // 2. Tangkap klik tombol "Lapor Link" di kartu masing-masing game
     if(btnTxt.includes("lapor link")){
       const card = btn.closest(".card");
       if(!card) return;
