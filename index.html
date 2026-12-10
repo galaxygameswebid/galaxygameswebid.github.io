@@ -747,33 +747,6 @@ html[data-gg-theme] .gg-modal-card {
     to { opacity: 1; transform: translateY(0); }
   }
 </style>
-<style id="ggAiScrollFixStyle">
-  #ggAiBox, .gg-ai-box {
-    max-height: 84vh !important;
-    display: flex !important;
-    flex-direction: column !important;
-    overflow: hidden !important;
-    overscroll-behavior: contain !important;
-  }
-  #ggAiScrollArea {
-    flex: 1 1 auto !important;
-    min-height: 130px !important;
-    max-height: 44vh !important;
-    overflow-y: auto !important;
-    -webkit-overflow-scrolling: touch !important;
-    overscroll-behavior: contain !important;
-    touch-action: pan-y !important;
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 8px !important;
-    padding-right: 4px !important;
-    margin-bottom: 8px !important;
-  }
-  #ggAiScrollArea .gg-m {
-    max-width: 100% !important;
-    word-wrap: break-word !important;
-  }
-</style>
 </head>
 <body>
   <button type="button" class="menu-btn gg-smart-nav" id="ggFloatingMenuBtn" aria-label="Buka Menu" onclick="ggOpenDrawer()">
@@ -4088,56 +4061,70 @@ ggInitUpgrade();
 (function() {
   const GG_AI_WORKER_URL = "https://curly-dawn-bbdf.dizkyprawira511.workers.dev";
 
-  function ensureScrollArea() {
-    let area = document.getElementById("ggAiScrollArea");
-    if (area) return area;
-
+  function getChatTarget() {
     const inputEl = document.getElementById("ggAiInput");
-    const root = inputEl
-      ? (inputEl.closest("#ggAiBox, .gg-ai-box, .gg-ai-modal, [id*='ggAi']") || inputEl.parentElement?.parentElement)
-      : document.querySelector("#ggAiBox, .gg-ai-box");
-    if (!root) return null;
+    let popupRoot = inputEl ? inputEl.parentElement : document.body;
+    while (popupRoot && popupRoot !== document.body) {
+      if (/Asisten AI GALAXY GAMES/i.test(popupRoot.textContent || "")) break;
+      popupRoot = popupRoot.parentElement;
+    }
+    if (!popupRoot || popupRoot === document.body) popupRoot = document.body;
 
-    const allDivs = Array.from(root.querySelectorAll("div"));
-    const greeting = allDivs.find(d =>
-      d.children.length <= 5 && /Halo!\s*Saya\s*Asisten\s*AI/i.test(d.textContent || "")
+    const greetingEl = Array.from(popupRoot.querySelectorAll("div")).find(d =>
+      d.children.length <= 4 && /Halo!\s*Saya\s*Asisten\s*AI/i.test(d.textContent || "")
     );
 
-    if (greeting && greeting.parentElement) {
-      const parent = greeting.parentElement;
-      if (parent !== root && parent.id !== "ggAiBox") {
-        parent.id = "ggAiScrollArea";
-        return parent;
+    const msgBox = greetingEl
+      ? greetingEl.parentElement
+      : popupRoot.querySelector("#ggAiMsgs, .gg-ai-msgs");
+
+    if (msgBox) {
+      msgBox.style.overflowY = "auto";
+      msgBox.style.maxHeight = "42vh";
+      msgBox.style.overscrollBehavior = "contain";
+      msgBox.style.webkitOverflowScrolling = "touch";
+      msgBox.style.touchAction = "pan-y";
+      msgBox.style.display = "flex";
+      msgBox.style.flexDirection = "column";
+      msgBox.style.gap = "8px";
+
+      if (!msgBox.dataset.ggTouchBound) {
+        msgBox.dataset.ggTouchBound = "1";
+        msgBox.addEventListener("touchmove", function(ev) {
+          if (msgBox.scrollHeight > msgBox.clientHeight) {
+            ev.stopPropagation();
+          }
+        }, { passive: true });
       }
-      area = document.createElement("div");
-      area.id = "ggAiScrollArea";
-      parent.insertBefore(area, greeting);
-      area.appendChild(greeting);
-      return area;
     }
 
-    area = document.createElement("div");
-    area.id = "ggAiScrollArea";
-    const inputRow = inputEl ? inputEl.parentElement : null;
-    if (inputRow && inputRow.parentElement === root) {
-      root.insertBefore(area, inputRow);
-    } else {
-      root.appendChild(area);
-    }
-    return area;
+    return { msgBox, greetingEl };
   }
 
   function appendChatBubble(htmlText, who) {
-    const area = ensureScrollArea();
-    if (area) {
-      const div = document.createElement("div");
-      div.className = "gg-m " + who;
-      div.innerHTML = htmlText;
-      area.appendChild(div);
-      area.scrollTop = area.scrollHeight;
-      return div;
+    const { msgBox, greetingEl } = getChatTarget();
+    if (!msgBox) return null;
+
+    const bubble = greetingEl ? greetingEl.cloneNode(false) : document.createElement("div");
+    if (!greetingEl) bubble.className = "gg-m " + who;
+
+    if (who === "user") {
+      bubble.style.alignSelf = "flex-end";
+      bubble.style.background = "linear-gradient(135deg, #2563eb, #3b82f6)";
+      bubble.style.color = "#ffffff";
+      bubble.style.borderRadius = "14px 14px 4px 14px";
+      bubble.style.padding = "9px 12px";
+      bubble.style.maxWidth = "85%";
+      bubble.style.fontSize = "0.82rem";
+    } else {
+      bubble.style.alignSelf = "flex-start";
+      bubble.style.maxWidth = "100%";
     }
-    return null;
+
+    bubble.innerHTML = htmlText;
+    msgBox.appendChild(bubble);
+    msgBox.scrollTop = msgBox.scrollHeight;
+    return { bubble, msgBox };
   }
 
   function getDeviceSafe() {
@@ -4173,16 +4160,16 @@ ggInitUpgrade();
 
     if (/(redmi\s*a\d*|redmi\s*[89]a|redmi\s*10a|redmi\s*12c|unisoc|t606|t612|t616|sc9863|helio\s*(g25|g35|g36|g37|a22)|ram\s*[234]\s*gb)/i.test(q)) {
       tierLabel = "Entry-Level (Kelas Pemula)";
-      chipNote = "HP/chipset kelas entry-level (umumnya Unisoc / Helio seri A atau G25–G37 dengan RAM 3–4 GB). Untuk game berat seperti <b>Naruto Ultimate Ninja Storm</b> atau portingan PC, wajib turunkan resolusi (0.75x–1x), matikan bayangan, dan kosongkan RAM minimal 1,5–2 GB agar tidak force close. Game ringan–menengah seperti <b>Downhill Domination</b> atau <b>NFSMW</b> masih bisa berjalan di setting rendah.";
+      chipNote = "HP/chipset kelas entry-level (umumnya Unisoc / Helio seri A atau G25–G37 dengan RAM 3–4 GB). Untuk game berat seperti <b>Naruto Ultimate Ninja Storm</b> atau portingan PC, wajib turunkan resolusi (0.75x–1x), matikan bayangan, dan kosongkan RAM minimal 1,5–2 GB. Game ringan–menengah seperti <b>Downhill Domination</b> atau <b>NFSMW</b> masih bisa berjalan di setting rendah.";
     } else if (/(infinix\s*hot\s*70|helio\s*(g80|g85|g88|g91|g95|g96|g99|g100)|snapdragon\s*(665|680|685|695|720|732)|dimensity\s*6\d+)/i.test(q)) {
       tierLabel = "Mid-Range Gaming (Menengah)";
-      chipNote = "Chipset kelas menengah ini sudah memadai untuk menjalankan game katalog GALAXY GAMES (termasuk <b>Black</b>, <b>Need for Speed: Most Wanted</b>, dan <b>Naruto Storm</b>) di kisaran 30–60 FPS dengan pengaturan normal.";
+      chipNote = "Chipset kelas menengah (seperti Helio G100 di Infinix HOT 70) sudah sangat memadai untuk menjalankan game katalog GALAXY GAMES—mulai dari <b>Downhill Domination</b>, <b>Black</b>, <b>Need for Speed: Most Wanted</b>, hingga <b>Naruto Storm</b>—di kisaran 30–60 FPS dengan pengaturan normal.";
     } else if (/(snapdragon\s*(7\+|778|782|8\d+)|dimensity\s*[789]\d+|poco\s*[xf])/i.test(q)) {
       tierLabel = "High-End / Flagship";
       chipNote = "Performa CPU & GPU sangat kencang—lancar menjalankan game berat maupun portingan native di resolusi tinggi hingga 60 FPS stabil.";
     }
 
-    const stopWords = new Set(["kuat", "main", "game", "buat", "spek", "yang", "bisa", "gak", "nggak", "pro", "dong", "min"]);
+    const stopWords = new Set(["kuat", "mampu", "main", "game", "buat", "spek", "yang", "bisa", "gak", "nggak", "pro", "dong", "min"]);
     const words = q.split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !stopWords.has(w));
     const matched = games.filter(g => {
       const hay = (g.t + " " + g.s + " " + g.p).toLowerCase();
@@ -4190,8 +4177,10 @@ ggInitUpgrade();
     }).slice(0, 3);
 
     let gameAdvice = "";
-    if (/naruto|storm/i.test(q)) {
-      gameAdvice = "• <b>Naruto Ultimate Ninja Storm:</b> Butuh GPU kelas menengah & RAM lega agar efek jutsu tidak patah-patah. Di seri entry-level seperti Redmi A7 Pro, tutup semua aplikasi latar belakang & pakai setting rendah.<br>";
+    if (/downhill/i.test(q)) {
+      gameAdvice = "• <b>Downhill Domination:</b> Sangat ringan dan berjalan lancar hingga 60 FPS di kelas Helio G85/G100 (termasuk Infinix HOT 70).<br>";
+    } else if (/naruto|storm/i.test(q)) {
+      gameAdvice = "• <b>Naruto Ultimate Ninja Storm:</b> Butuh GPU kelas menengah & RAM lega agar efek jutsu tidak patah-patah.<br>";
     } else if (/black/i.test(q)) {
       gameAdvice = "• <b>Black (Android Port):</b> Butuh ruang kosong ±1,6 GB (APK + file ISO terpisah). Lancar di kelas Helio G85/G100 ke atas.<br>";
     } else if (/most\s*wanted|nfsmw|nfs/i.test(q)) {
@@ -4236,11 +4225,12 @@ ggInitUpgrade();
 
     const device = getDeviceSafe();
     const games = getGamesSafe();
-    const statusBubble = appendChatBubble("🔎 Menganalisis spek HP & kecocokan game...", "bot");
+    const statusRes = appendChatBubble("🔎 Menganalisis spek HP & kecocokan game...", "bot");
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    const timer = setTimeout(() => controller.abort(), 4500);
 
+    let finalHtml = "";
     try {
       const res = await fetch(GG_AI_WORKER_URL, {
         method: "POST",
@@ -4250,37 +4240,27 @@ ggInitUpgrade();
       });
       clearTimeout(timer);
       const data = await res.json();
-      const finalHtml = (data && data.ok && data.reply)
+      finalHtml = (data && data.ok && data.reply)
         ? data.reply
         : localSmartAnalyze(query, device, games);
-
-      if (statusBubble) {
-        statusBubble.innerHTML = finalHtml;
-      } else {
-        appendChatBubble(finalHtml, "bot");
-      }
     } catch (_) {
       clearTimeout(timer);
-      const fallbackHtml = localSmartAnalyze(query, device, games);
-      if (statusBubble) {
-        statusBubble.innerHTML = fallbackHtml;
-      } else {
-        appendChatBubble(fallbackHtml, "bot");
-      }
+      finalHtml = localSmartAnalyze(query, device, games);
     }
 
-    const area = ensureScrollArea();
-    if (area && statusBubble) {
-      area.scrollTop = Math.max(0, statusBubble.offsetTop - 8);
+    if (statusRes && statusRes.bubble) {
+      statusRes.bubble.innerHTML = finalHtml;
+      if (statusRes.msgBox) {
+        statusRes.msgBox.scrollTop = Math.max(0, statusRes.bubble.offsetTop - statusRes.msgBox.offsetTop - 8);
+      }
+    } else {
+      appendChatBubble(finalHtml, "bot");
     }
   }
 
   document.addEventListener("click", function(e) {
     if (e.target && (e.target.id === "ggAiSend" || e.target.closest("#ggAiSend"))) {
       handleAiAsk(e);
-    }
-    if (e.target && e.target.closest("#ggAiToggle, [data-gg-ai-open]")) {
-      setTimeout(ensureScrollArea, 50);
     }
   }, true);
 
@@ -4289,12 +4269,6 @@ ggInitUpgrade();
       handleAiAsk(e);
     }
   }, true);
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", ensureScrollArea);
-  } else {
-    ensureScrollArea();
-  }
 })();
 </script>
 </body>
