@@ -734,6 +734,19 @@ html[data-gg-theme] .gg-modal-card {
   font-weight: 800; text-decoration: none !important;
 }
 </style>
+<style id="ggSpecToggleStyle">
+  [data-gg-spec-panel="closed"] {
+    display: none !important;
+  }
+  [data-gg-spec-panel="open"] {
+    display: block !important;
+    animation: ggSpecFadeIn 0.22s ease-out;
+  }
+  @keyframes ggSpecFadeIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
 </head>
 <body>
   <button type="button" class="menu-btn gg-smart-nav" id="ggFloatingMenuBtn" aria-label="Buka Menu" onclick="ggOpenDrawer()">
@@ -4086,6 +4099,59 @@ ggInitUpgrade();
       handleAiAsk(e);
     }
   }, true);
+})();
+</script>
+<script id="ggSpecToggleScript">
+(function() {
+  function initSpecToggle() {
+    const buttons = Array.from(document.querySelectorAll("button, .btn, [role='button']"));
+    const cekBtn = buttons.find(el => /cek hp saya/i.test((el.textContent || "").trim()));
+    if (!cekBtn) return;
+
+    let card = cekBtn.parentElement;
+    while (card && card !== document.body) {
+      if (/Cek Otomatis GPU/i.test(card.textContent || "") && /GPU Terdeteksi/i.test(card.textContent || "")) {
+        break;
+      }
+      card = card.parentElement;
+    }
+    if (!card || card === document.body) return;
+
+    const candidates = Array.from(card.querySelectorAll("div")).filter(div => {
+      if (div === card || div.contains(cekBtn)) return false;
+      const txt = div.textContent || "";
+      return /GPU Terdeteksi/i.test(txt) && /Hasil Klasifikasi/i.test(txt);
+    });
+
+    const resultPanel = candidates.find(el => !candidates.some(other => other !== el && other.contains(el))) || candidates[0];
+    if (!resultPanel) return;
+
+    resultPanel.setAttribute("data-gg-spec-panel", "closed");
+    cekBtn.innerHTML = "🔍 Cek HP Saya";
+
+    cekBtn.addEventListener("click", function(e) {
+      const isClosed = resultPanel.getAttribute("data-gg-spec-panel") !== "open";
+      if (isClosed) {
+        cekBtn.disabled = true;
+        cekBtn.innerHTML = "⏳ Mendeteksi...";
+        setTimeout(function() {
+          resultPanel.setAttribute("data-gg-spec-panel", "open");
+          cekBtn.innerHTML = "🔼 Sembunyikan Spek";
+          cekBtn.disabled = false;
+        }, 320);
+      } else {
+        e.stopImmediatePropagation();
+        resultPanel.setAttribute("data-gg-spec-panel", "closed");
+        cekBtn.innerHTML = "🔍 Cek HP Saya";
+      }
+    }, true);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initSpecToggle);
+  } else {
+    initSpecToggle();
+  }
 })();
 </script>
 </body>
