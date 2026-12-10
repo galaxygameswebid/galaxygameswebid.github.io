@@ -4063,30 +4063,42 @@ ggInitUpgrade();
 
   function getChatTarget() {
     const inputEl = document.getElementById("ggAiInput");
-    let popupRoot = inputEl ? inputEl.parentElement : document.body;
-    while (popupRoot && popupRoot !== document.body) {
-      if (/Asisten AI GALAXY GAMES/i.test(popupRoot.textContent || "")) break;
-      popupRoot = popupRoot.parentElement;
+    let msgBox = document.getElementById("ggAiMsgs") || document.querySelector(".gg-ai-msgs");
+
+    if (!msgBox || (inputEl && msgBox.contains(inputEl))) {
+      const greeting = Array.from(document.querySelectorAll("div")).find(d =>
+        (!inputEl || !d.contains(inputEl)) &&
+        /Halo!\s*Saya\s*Asisten\s*AI/i.test(d.textContent || "") &&
+        (d.textContent || "").length < 600
+      );
+
+      if (greeting) {
+        let candidate = greeting;
+        while (candidate.parentElement && (!inputEl || !candidate.parentElement.contains(inputEl))) {
+          candidate = candidate.parentElement;
+        }
+        if (candidate === greeting && greeting.parentElement) {
+          const wrapper = document.createElement("div");
+          wrapper.id = "ggAiMsgs";
+          greeting.parentElement.insertBefore(wrapper, greeting);
+          wrapper.appendChild(greeting);
+          msgBox = wrapper;
+        } else {
+          msgBox = candidate;
+        }
+      }
     }
-    if (!popupRoot || popupRoot === document.body) popupRoot = document.body;
-
-    const greetingEl = Array.from(popupRoot.querySelectorAll("div")).find(d =>
-      d.children.length <= 4 && /Halo!\s*Saya\s*Asisten\s*AI/i.test(d.textContent || "")
-    );
-
-    const msgBox = greetingEl
-      ? greetingEl.parentElement
-      : popupRoot.querySelector("#ggAiMsgs, .gg-ai-msgs");
 
     if (msgBox) {
       msgBox.style.overflowY = "auto";
-      msgBox.style.maxHeight = "42vh";
+      msgBox.style.maxHeight = "36vh";
       msgBox.style.overscrollBehavior = "contain";
       msgBox.style.webkitOverflowScrolling = "touch";
       msgBox.style.touchAction = "pan-y";
       msgBox.style.display = "flex";
       msgBox.style.flexDirection = "column";
       msgBox.style.gap = "8px";
+      msgBox.style.paddingRight = "4px";
 
       if (!msgBox.dataset.ggTouchBound) {
         msgBox.dataset.ggTouchBound = "1";
@@ -4098,15 +4110,19 @@ ggInitUpgrade();
       }
     }
 
-    return { msgBox, greetingEl };
+    const sampleBot = msgBox
+      ? Array.from(msgBox.children).find(el => /Halo!\s*Saya\s*Asisten\s*AI/i.test(el.textContent || ""))
+      : null;
+
+    return { msgBox, sampleBot };
   }
 
   function appendChatBubble(htmlText, who) {
-    const { msgBox, greetingEl } = getChatTarget();
+    const { msgBox, sampleBot } = getChatTarget();
     if (!msgBox) return null;
 
-    const bubble = greetingEl ? greetingEl.cloneNode(false) : document.createElement("div");
-    if (!greetingEl) bubble.className = "gg-m " + who;
+    const bubble = sampleBot ? sampleBot.cloneNode(false) : document.createElement("div");
+    if (!sampleBot) bubble.className = "gg-m " + who;
 
     if (who === "user") {
       bubble.style.alignSelf = "flex-end";
@@ -4169,7 +4185,7 @@ ggInitUpgrade();
       chipNote = "Performa CPU & GPU sangat kencang—lancar menjalankan game berat maupun portingan native di resolusi tinggi hingga 60 FPS stabil.";
     }
 
-    const stopWords = new Set(["kuat", "mampu", "main", "game", "buat", "spek", "yang", "bisa", "gak", "nggak", "pro", "dong", "min"]);
+    const stopWords = new Set(["kuat", "mampu", "mamou", "main", "oak", "game", "buat", "spek", "yang", "bisa", "gak", "nggak", "pro", "dong", "min"]);
     const words = q.split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !stopWords.has(w));
     const matched = games.filter(g => {
       const hay = (g.t + " " + g.s + " " + g.p).toLowerCase();
@@ -4251,7 +4267,7 @@ ggInitUpgrade();
     if (statusRes && statusRes.bubble) {
       statusRes.bubble.innerHTML = finalHtml;
       if (statusRes.msgBox) {
-        statusRes.msgBox.scrollTop = Math.max(0, statusRes.bubble.offsetTop - statusRes.msgBox.offsetTop - 8);
+        statusRes.msgBox.scrollTop = statusRes.msgBox.scrollHeight;
       }
     } else {
       appendChatBubble(finalHtml, "bot");
