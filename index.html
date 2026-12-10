@@ -747,6 +747,33 @@ html[data-gg-theme] .gg-modal-card {
     to { opacity: 1; transform: translateY(0); }
   }
 </style>
+<style id="ggAiScrollFixStyle">
+  #ggAiBox, .gg-ai-box {
+    max-height: 84vh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    overscroll-behavior: contain !important;
+  }
+  #ggAiScrollArea {
+    flex: 1 1 auto !important;
+    min-height: 130px !important;
+    max-height: 44vh !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain !important;
+    touch-action: pan-y !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+    padding-right: 4px !important;
+    margin-bottom: 8px !important;
+  }
+  #ggAiScrollArea .gg-m {
+    max-width: 100% !important;
+    word-wrap: break-word !important;
+  }
+</style>
 </head>
 <body>
   <button type="button" class="menu-btn gg-smart-nav" id="ggFloatingMenuBtn" aria-label="Buka Menu" onclick="ggOpenDrawer()">
@@ -4061,6 +4088,58 @@ ggInitUpgrade();
 (function() {
   const GG_AI_WORKER_URL = "https://curly-dawn-bbdf.dizkyprawira511.workers.dev";
 
+  function ensureScrollArea() {
+    let area = document.getElementById("ggAiScrollArea");
+    if (area) return area;
+
+    const inputEl = document.getElementById("ggAiInput");
+    const root = inputEl
+      ? (inputEl.closest("#ggAiBox, .gg-ai-box, .gg-ai-modal, [id*='ggAi']") || inputEl.parentElement?.parentElement)
+      : document.querySelector("#ggAiBox, .gg-ai-box");
+    if (!root) return null;
+
+    const allDivs = Array.from(root.querySelectorAll("div"));
+    const greeting = allDivs.find(d =>
+      d.children.length <= 5 && /Halo!\s*Saya\s*Asisten\s*AI/i.test(d.textContent || "")
+    );
+
+    if (greeting && greeting.parentElement) {
+      const parent = greeting.parentElement;
+      if (parent !== root && parent.id !== "ggAiBox") {
+        parent.id = "ggAiScrollArea";
+        return parent;
+      }
+      area = document.createElement("div");
+      area.id = "ggAiScrollArea";
+      parent.insertBefore(area, greeting);
+      area.appendChild(greeting);
+      return area;
+    }
+
+    area = document.createElement("div");
+    area.id = "ggAiScrollArea";
+    const inputRow = inputEl ? inputEl.parentElement : null;
+    if (inputRow && inputRow.parentElement === root) {
+      root.insertBefore(area, inputRow);
+    } else {
+      root.appendChild(area);
+    }
+    return area;
+  }
+
+  function appendChatBubble(htmlText, who) {
+    const area = ensureScrollArea();
+    if (area) {
+      const div = document.createElement("div");
+      div.className = "gg-m " + who;
+      div.innerHTML = htmlText;
+      area.appendChild(div);
+      area.scrollTop = area.scrollHeight;
+      return div;
+    }
+    return null;
+  }
+
   function getDeviceSafe() {
     try {
       if (typeof detectDevice === "function") return detectDevice();
@@ -4085,26 +4164,6 @@ ggInitUpgrade();
       p: (el.querySelector(".pill")?.textContent || "").trim(),
       heavy: false
     })).filter(g => g.t);
-  }
-
-  function appendChatBubble(htmlText, who) {
-    try {
-      if (typeof addMsg === "function") {
-        addMsg(htmlText, who);
-        const list = document.querySelectorAll("#ggAiMsgs .gg-m." + who + ", .gg-ai-msgs .gg-m." + who + ", #ggAiBox .gg-m." + who);
-        return list.length ? list[list.length - 1] : null;
-      }
-    } catch (_) {}
-    const box = document.querySelector("#ggAiMsgs, .gg-ai-msgs, #ggAiBox");
-    if (box) {
-      const div = document.createElement("div");
-      div.className = "gg-m " + who;
-      div.innerHTML = htmlText;
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-      return div;
-    }
-    return null;
   }
 
   function localSmartAnalyze(query, device, games) {
@@ -4209,11 +4268,19 @@ ggInitUpgrade();
         appendChatBubble(fallbackHtml, "bot");
       }
     }
+
+    const area = ensureScrollArea();
+    if (area && statusBubble) {
+      area.scrollTop = Math.max(0, statusBubble.offsetTop - 8);
+    }
   }
 
   document.addEventListener("click", function(e) {
     if (e.target && (e.target.id === "ggAiSend" || e.target.closest("#ggAiSend"))) {
       handleAiAsk(e);
+    }
+    if (e.target && e.target.closest("#ggAiToggle, [data-gg-ai-open]")) {
+      setTimeout(ensureScrollArea, 50);
     }
   }, true);
 
@@ -4222,6 +4289,12 @@ ggInitUpgrade();
       handleAiAsk(e);
     }
   }, true);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", ensureScrollArea);
+  } else {
+    ensureScrollArea();
+  }
 })();
 </script>
 </body>
