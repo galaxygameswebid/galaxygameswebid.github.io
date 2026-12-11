@@ -913,7 +913,7 @@ html[data-gg-theme] .gg-modal-card {
 
     <div class="game-list" id="list">
 
-      <div class="card" data-cat="portingan" data-mf-base="0">
+      <div class="card" data-cat="portingan">
         <span class="pill pill-port">● Portingan Android • Ver 1.2.9</span>
         <div class="card-title">Naruto: Ultimate Ninja Storm</div>
         <div class="card-sub">Test Gameplay di Infinix HOT 70 (Helio G100) • APK + Data digabung</div>
@@ -925,7 +925,7 @@ html[data-gg-theme] .gg-modal-card {
         </div>
       </div>
 
-      <div class="card" data-cat="native-pc" data-mf-base="0">
+      <div class="card" data-cat="native-pc">
         <span class="pill pill-pc">● Native PC • Ver 1.0.0</span>
         <div class="card-title">Naruto Shippuden: Ultimate Ninja Storm 2</div>
         <div class="card-sub">Test Gameplay di Infinix HOT 70 (Helio G100) • APK &amp; Data terpisah</div>
@@ -936,7 +936,7 @@ html[data-gg-theme] .gg-modal-card {
         </div>
       </div>
 
-      <div class="card" data-cat="native-pc" data-mf-base="0">
+      <div class="card" data-cat="native-pc">
         <span class="pill pill-pc">● Native PC • Full Burst</span>
         <div class="card-title">Naruto Shippuden: Ultimate Ninja Storm 3 Full Burst</div>
         <div class="card-sub">Test Gameplay di Infinix HOT 70 (Helio G100) • APK &amp; Data terpisah</div>
@@ -947,7 +947,7 @@ html[data-gg-theme] .gg-modal-card {
         </div>
       </div>
 
-      <div class="card" data-cat="portingan" data-mf-base="0">
+      <div class="card" data-cat="portingan">
         <span class="pill pill-port">● Portingan Android • APK &amp; Data</span>
         <div class="card-title">Downhill Domination</div>
         <div class="card-sub">Test Gameplay di Infinix HOT 70 (Helio G100) • APK &amp; Data terpisah</div>
@@ -958,7 +958,7 @@ html[data-gg-theme] .gg-modal-card {
         </div>
       </div>
     
-  <div class="card" data-cat="native-pc" data-mf-base="0">
+  <div class="card" data-cat="native-pc">
     <span class="pill pill-pc">• Native PC • Ver 0.1.19</span>
     <div class="card-title">Need for Speed: Most Wanted</div>
       
@@ -971,7 +971,7 @@ html[data-gg-theme] .gg-modal-card {
     </div>
   </div>
 
-      <div class="card" data-cat="portingan" data-size="1.6" data-merged="0" data-yt="https://youtu.be/q5LczCmw5Zo?si=AymTWrWJZR3t__Rz" data-mf-base="0">
+      <div class="card" data-cat="portingan" data-size="1.6" data-merged="0" data-yt="https://youtu.be/q5LczCmw5Zo?si=AymTWrWJZR3t__Rz">
         <span class="pill pill-port">● Portingan Android • Ver 1.9.1</span>
         <div class="card-title">Black</div>
         <div class="card-sub">Test Gameplay di Infinix HOT 70 (Helio G100) • APK &amp; Data (ISO) terpisah</div>
@@ -4322,114 +4322,6 @@ ggInitUpgrade();
     document.addEventListener("DOMContentLoaded", function() {
       obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class"] });
     });
-  }
-})();
-</script>
-<script id="ggDownloadCounterScript">
-(function() {
-  const LS_KEY = "gg_dl_clicks_v2";
-
-  function getClicks() {
-    try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch (_) { return {}; }
-  }
-
-  function addClick(id) {
-    const data = getClicks();
-    data[id] = (Number(data[id]) || 0) + 1;
-    try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch (_) {}
-    return data[id];
-  }
-
-  function slugify(txt) {
-    return (txt || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
-  }
-
-  function extractMfKey(href) {
-    const m = (href || "").match(/mediafire\.com\/file\/([a-z0-9]{10,20})/i);
-    return m ? m[1] : null;
-  }
-
-  async function fetchLiveMf(key) {
-    const target = `https://www.mediafire.com/api/1.5/file/get_info.php?quick_key=${encodeURIComponent(key)}&response_format=json`;
-    const proxies = [
-      `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(target)}`,
-      `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`
-    ];
-    for (const u of proxies) {
-      try {
-        const r = await fetch(u);
-        if (!r.ok) continue;
-        const d = await r.json();
-        const c = Number(d?.response?.file_info?.downloads);
-        if (Number.isFinite(c)) return c;
-      } catch (_) {}
-    }
-    return null;
-  }
-
-  function renderBadge(card, count) {
-    let badge = card.querySelector("[data-gg-dl-badge='1']");
-    if (!badge) {
-      badge = document.createElement("div");
-      badge.setAttribute("data-gg-dl-badge", "1");
-      badge.style.cssText = "display:inline-flex;align-items:center;gap:5px;font-size:0.74rem;font-weight:700;color:#38bdf8;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.32);padding:3px 10px;border-radius:999px;margin:4px 0 8px 0;width:fit-content;";
-      const titleEl = card.querySelector(".card-title");
-      if (titleEl && titleEl.parentElement) {
-        titleEl.parentElement.insertBefore(badge, titleEl.nextSibling);
-      } else {
-        card.prepend(badge);
-      }
-    }
-    badge.textContent = `📥 ${Number(count || 0).toLocaleString("id-ID")}x Diunduh`;
-  }
-
-  function init() {
-    const cards = Array.from(document.querySelectorAll(".card"));
-    const clicks = getClicks();
-
-    cards.forEach((card, idx) => {
-      const title = (card.querySelector(".card-title")?.textContent || `game-${idx}`).trim();
-      const gameId = slugify(title) || `game-${idx}`;
-      let baseCount = Number(card.getAttribute("data-mf-base")) || 0;
-      let extraClicks = Number(clicks[gameId]) || 0;
-
-      renderBadge(card, baseCount + extraClicks);
-
-      const links = Array.from(card.querySelectorAll("a[href]"));
-      const mfKeys = [];
-      links.forEach(a => {
-        const href = a.getAttribute("href") || "";
-        const k = extractMfKey(href);
-        if (k) mfKeys.push(k);
-
-        const isVideoOrTut = /youtube\.com|youtu\.be/i.test(href) || a.hasAttribute("data-gg-naruto-tut");
-        if (!isVideoOrTut && /btn-apk|btn-data|Download|APK|Data/i.test(a.className + " " + a.textContent)) {
-          a.addEventListener("click", function() {
-            extraClicks = addClick(gameId);
-            renderBadge(card, baseCount + extraClicks);
-          });
-        }
-      });
-
-      if (mfKeys.length) {
-        Promise.all(mfKeys.map(k => fetchLiveMf(k))).then(vals => {
-          const valid = vals.filter(v => v !== null);
-          if (valid.length) {
-            const liveMax = Math.max(...valid);
-            if (liveMax > baseCount) {
-              baseCount = liveMax;
-              renderBadge(card, baseCount + extraClicks);
-            }
-          }
-        });
-      }
-    });
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
   }
 })();
 </script>
