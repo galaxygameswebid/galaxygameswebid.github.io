@@ -920,6 +920,8 @@ html[data-gg-theme] .gg-modal-card {
         <div class="card-btns">
           <a href="https://youtu.be/a44Pazzm-Hg?si=RAFIpMuqt5AYnoF3" target="_blank" class="btn-act btn-watch">▶ Tonton</a>
           <a href="https://www.mediafire.com/file/qqf9xzmwhv1lks5/Naruto-Ultimate-Ninja-STORM-v1.2.9-unlocked.apk/file?action=check" target="_blank" class="btn-act btn-apk">↓ APK + Data</a>
+        
+          <a href="https://youtube.com/shorts/KIrGOk8hV9k?si=73lk4bq6AObd3I6i" target="_blank" data-gg-naruto-tut="1" class="btn-act btn-watch span-2">🎬 Tutorial Cara Pasang</a>
         </div>
       </div>
 
@@ -4285,6 +4287,42 @@ ggInitUpgrade();
       handleAiAsk(e);
     }
   }, true);
+})();
+</script>
+<script id="ggNarutoTutScript">
+(function() {
+  const NARUTO_TUT_URL = "https://youtube.com/shorts/KIrGOk8hV9k?si=73lk4bq6AObd3I6i";
+  function injectNarutoTutorialBox() {
+    const modals = Array.from(document.querySelectorAll("[id*='modal' i], [class*='modal' i], [role='dialog']"));
+    for (const modal of modals) {
+      const style = window.getComputedStyle(modal);
+      if (style.display === "none" || style.visibility === "hidden") continue;
+      const txt = modal.textContent || "";
+      if (!/Naruto:\s*Ultimate Ninja Storm/i.test(txt)) continue;
+      if (!/Cara Pasang|Spek/i.test(txt)) continue;
+      if (modal.querySelector("[data-gg-modal-tut='1']")) continue;
+
+      const box = document.createElement("div");
+      box.setAttribute("data-gg-modal-tut", "1");
+      box.style.cssText = "margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.35);font-size:0.8rem;line-height:1.45;";
+      box.innerHTML =
+        "<b>🎬 Video Tutorial Pasang (ZArchiver):</b><br>" +
+        "Buka <b>ZArchiver</b> → folder <b>Download</b> → instal APK → jika muncul <i>Pemindaian Keamanan</i> pilih <b>Hentikan Pemindaian</b> lalu <b>Abaikan</b> (Full Save Data sudah otomatis aktif).<br>" +
+        "<a href='" + NARUTO_TUT_URL + "' target='_blank' class='btn-act btn-watch' style='display:inline-flex;margin-top:8px;width:100%;justify-content:center;'>▶ Tonton Video Tutorial Pasang</a>";
+
+      const targetContainer = modal.querySelector("[id*='body' i], [class*='body' i], [class*='content' i]") || modal;
+      targetContainer.appendChild(box);
+    }
+  }
+
+  const obs = new MutationObserver(injectNarutoTutorialBox);
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class"] });
+  } else {
+    document.addEventListener("DOMContentLoaded", function() {
+      obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class"] });
+    });
+  }
 })();
 </script>
 </body>
