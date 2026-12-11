@@ -4325,5 +4325,281 @@ ggInitUpgrade();
   }
 })();
 </script>
+<script id="ggHardwareMatchScript">
+(function() {
+  const HW_KEY = "gg_hw_profile_v1";
+  const OPENED_KEY = "gg_opened_games_v1";
+
+  function slugify(txt) {
+    return (txt || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 45);
+  }
+
+  function getOpenedMap() {
+    try { return JSON.parse(localStorage.getItem(OPENED_KEY) || "{}"); } catch (_) { return {}; }
+  }
+
+  function markOpened(gameId) {
+    const map = getOpenedMap();
+    map[gameId] = Date.now();
+    try { localStorage.setItem(OPENED_KEY, JSON.stringify(map)); } catch (_) {}
+  }
+
+  function detectDeviceDefaults() {
+    const ua = navigator.userAgent || "";
+    const mAnd = ua.match(/Android\s+(\d+)/i);
+    const rawAnd = mAnd ? parseInt(mAnd[1], 10) : 11;
+    const android = rawAnd >= 13 ? 13 : rawAnd >= 11 ? 11 : rawAnd >= 10 ? 10 : 9;
+
+    const mem = Number(navigator.deviceMemory) || 4;
+    const ram = mem >= 8 ? 8 : mem >= 6 ? 6 : mem >= 4 ? 4 : 3;
+
+    let gpu = "";
+    try {
+      const c = document.createElement("canvas");
+      const gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+      if (gl) {
+        const ext = gl.getExtension("WEBGL_debug_renderer_info");
+        gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "") : "";
+      }
+    } catch (_) {}
+
+    let tier = 2;
+    if (/Adreno\s*\(TM\)\s*(7\d\d|6[56789]\d)|Mali-G(7[6789]|610|715)|Immortalis|Xclipse/i.test(gpu)) {
+      tier = 4;
+    } else if (/Adreno\s*\(TM\)\s*(6[234]\d|710)|Mali-G(57|68)/i.test(gpu)) {
+      tier = 3;
+    } else if (/Adreno\s*\(TM\)\s*(61\d|5\d\d)|Mali-G(52|72)/i.test(gpu)) {
+      tier = 2;
+    } else if (gpu) {
+      tier = 1;
+    }
+
+    return { tier, ram, android, gpu: gpu || "GPU Standar" };
+  }
+
+  function loadProfile() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(HW_KEY) || "null");
+      if (saved && saved.tier && saved.ram && saved.android) return saved;
+    } catch (_) {}
+    const def = detectDeviceDefaults();
+    try { localStorage.setItem(HW_KEY, JSON.stringify(def)); } catch (_) {}
+    return def;
+  }
+
+  function saveProfile(p) {
+    try { localStorage.setItem(HW_KEY, JSON.stringify(p)); } catch (_) {}
+  }
+
+  function parseCardSpec(card) {
+    const txt = card.textContent || "";
+    const mRam = txt.match(/RAM\s*(\d+)\s*GB/i);
+    const reqRam = mRam ? parseInt(mRam[1], 10) : 4;
+
+    const mAnd = txt.match(/Android\s*(\d+)/i);
+    const reqAndroid = mAnd ? parseInt(mAnd[1], 10) : 10;
+
+    let reqTier = 2;
+    if (/NATIVE\s*PC|Winlator|Mobox|SD\s*8[5678]\d|Dimensity\s*[89]\d{3}/i.test(txt)) {
+      reqTier = 4;
+    } else if (/Helio\s*G9\d|Helio\s*G100|SD\s*695|SD\s*7[235678]\d|Dimensity\s*[67]\d{3}/i.test(txt)) {
+      reqTier = 3;
+    } else if (/Helio\s*G8\d|SD\s*6[678]\d/i.test(txt)) {
+      reqTier = 2;
+    }
+
+    return { reqRam, reqAndroid, reqTier };
+  }
+
+  function evaluateMatch(profile, spec) {
+    const issues = [];
+    if (profile.ram < spec.reqRam) issues.push(`Butuh RAM ${spec.reqRam} GB (HP kamu ${profile.ram} GB)`);
+    if (profile.android < spec.reqAndroid) issues.push(`Butuh Android ${spec.reqAndroid}+`);
+    if (profile.tier < spec.reqTier) issues.push(`Chipset butuh kelas lebih tinggi`);
+
+    if (issues.length > 0) {
+      return {
+        level: "warn",
+        title: "⚠️ Berat di Spek HP Kamu",
+        detail: issues.join(" • ") + " • Turunkan resolusi ke 0.75x",
+        bg: "rgba(245, 158, 11, 0.12)",
+        border: "rgba(245, 158, 11, 0.38)",
+        color: "#fbbf24"
+      };
+    }
+
+    if (profile.tier > spec.reqTier && profile.ram >= spec.reqRam) {
+      return {
+        level: "ultra",
+        title: "🚀 Sangat Cocok • Potensi 60 FPS",
+        detail: `Hardware HP di atas syarat (Min. RAM ${spec.reqRam} GB) • Aman grafis menengah/tinggi`,
+        bg: "rgba(56, 189, 248, 0.12)",
+        border: "rgba(56, 189, 248, 0.35)",
+        color: "#38bdf8"
+      };
+    }
+
+    return {
+      level: "ok",
+      title: "✅ Cocok • Lancar Setting Standar",
+      detail: `Pas dengan syarat minimal (RAM ${spec.reqRam} GB) • Saran: Resolusi 1x Native`,
+      bg: "rgba(34, 197, 94, 0.12)",
+      border: "rgba(34, 197, 94, 0.35)",
+      color: "#4ade80"
+    };
+  }
+
+  function renderOpenedBadge(card, show) {
+    let badge = card.querySelector("[data-gg-opened-badge='1']");
+    if (!show) {
+      if (badge) badge.remove();
+      return;
+    }
+    if (!badge) {
+      badge = document.createElement("span");
+      badge.setAttribute("data-gg-opened-badge", "1");
+      badge.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:0.7rem;font-weight:700;color:#a7f3d0;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.38);padding:2px 8px;border-radius:999px;margin:4px 0 6px 0;width:fit-content;";
+      badge.textContent = "✓ Pernah Dibuka";
+      const titleEl = card.querySelector(".card-title");
+      if (titleEl && titleEl.parentElement) {
+        titleEl.parentElement.insertBefore(badge, titleEl.nextSibling);
+      }
+    }
+  }
+
+  function renderAllCards(profile) {
+    const cards = Array.from(document.querySelectorAll(".card"));
+    const openedMap = getOpenedMap();
+
+    cards.forEach((card, idx) => {
+      const title = (card.querySelector(".card-title")?.textContent || `game-${idx}`).trim();
+      const gameId = slugify(title) || `game-${idx}`;
+
+      renderOpenedBadge(card, Boolean(openedMap[gameId]));
+
+      if (!card.dataset.ggBoundOpen) {
+        card.dataset.ggBoundOpen = "1";
+        card.querySelectorAll("a[href]").forEach(a => {
+          const href = a.getAttribute("href") || "";
+          const label = (a.className + " " + a.textContent);
+          const isTarget = /btn-apk|btn-data|Download|APK|Data|Tutorial/i.test(label) || a.hasAttribute("data-gg-naruto-tut");
+          if (isTarget && href && href !== "#") {
+            a.addEventListener("click", function() {
+              markOpened(gameId);
+              renderOpenedBadge(card, true);
+            });
+          }
+        });
+      }
+
+      const spec = parseCardSpec(card);
+      const result = evaluateMatch(profile, spec);
+
+      let box = card.querySelector("[data-gg-hw-match='1']");
+      if (!box) {
+        box = document.createElement("div");
+        box.setAttribute("data-gg-hw-match", "1");
+        const btns = card.querySelector(".card-btns");
+        if (btns && btns.parentElement) {
+          btns.parentElement.insertBefore(box, btns);
+        } else {
+          card.appendChild(box);
+        }
+      }
+      box.style.cssText = `margin:8px 0 10px 0;padding:8px 10px;border-radius:10px;background:${result.bg};border:1px solid ${result.border};font-size:0.75rem;line-height:1.4;`;
+      box.innerHTML = `<div style="font-weight:700;color:${result.color};">${result.title}</div><div style="color:#cbd5e1;margin-top:2px;">${result.detail}</div>`;
+    });
+  }
+
+  function mountHardwarePanel(profile) {
+    if (document.getElementById("ggHwPanel")) return;
+    const searchInput = document.querySelector("input[placeholder*='Cari' i]");
+    if (!searchInput) return;
+    const anchor = searchInput.closest("div") || searchInput;
+
+    const panel = document.createElement("div");
+    panel.id = "ggHwPanel";
+    panel.style.cssText = "margin:10px 0 12px 0;padding:12px;border-radius:14px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.28);";
+    panel.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+        <div>
+          <div style="font-size:0.82rem;font-weight:700;color:#f8fafc;">📱 Profil Hardware HP Kamu</div>
+          <div id="ggHwGpuHint" style="font-size:0.7rem;color:#94a3b8;">GPU terdeteksi: ${profile.gpu}</div>
+        </div>
+        <button type="button" id="ggHwAutoBtn" style="background:rgba(56,189,248,0.16);color:#38bdf8;border:1px solid rgba(56,189,248,0.35);border-radius:8px;padding:5px 9px;font-size:0.72rem;font-weight:700;cursor:pointer;">🔄 Auto Deteksi</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        <select id="ggHwTier" style="grid-column:span 2;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,0.3);border-radius:8px;padding:7px 8px;font-size:0.75rem;">
+          <option value="1">Chipset: Entry / Ringan (Helio G35-G70 / SD 4xx)</option>
+          <option value="2">Chipset: Menengah (Helio G85-G88 / SD 665-680)</option>
+          <option value="3">Chipset: Gaming (Helio G99-G100 / SD 695-732G)</option>
+          <option value="4">Chipset: Flagship / Emulator PC (SD 865+ / Dimensity 8000+)</option>
+        </select>
+        <select id="ggHwRam" style="background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,0.3);border-radius:8px;padding:7px 8px;font-size:0.75rem;">
+          <option value="3">RAM: 3 GB / Kurang</option>
+          <option value="4">RAM: 4 GB</option>
+          <option value="6">RAM: 6 GB</option>
+          <option value="8">RAM: 8 GB / Lebih</option>
+        </select>
+        <select id="ggHwAndroid" style="background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,0.3);border-radius:8px;padding:7px 8px;font-size:0.75rem;">
+          <option value="9">Android 9 ke bawah</option>
+          <option value="10">Android 10</option>
+          <option value="11">Android 11 - 12</option>
+          <option value="13">Android 13 - 15+</option>
+        </select>
+      </div>
+    `;
+
+    anchor.parentElement.insertBefore(panel, anchor);
+
+    const selTier = document.getElementById("ggHwTier");
+    const selRam = document.getElementById("ggHwRam");
+    const selAnd = document.getElementById("ggHwAndroid");
+    const gpuHint = document.getElementById("ggHwGpuHint");
+
+    selTier.value = String(profile.tier);
+    selRam.value = String(profile.ram);
+    selAnd.value = String(profile.android);
+
+    function onChange() {
+      const updated = {
+        tier: parseInt(selTier.value, 10),
+        ram: parseInt(selRam.value, 10),
+        android: parseInt(selAnd.value, 10),
+        gpu: profile.gpu
+      };
+      saveProfile(updated);
+      renderAllCards(updated);
+    }
+
+    selTier.addEventListener("change", onChange);
+    selRam.addEventListener("change", onChange);
+    selAnd.addEventListener("change", onChange);
+
+    document.getElementById("ggHwAutoBtn").addEventListener("click", function() {
+      const fresh = detectDeviceDefaults();
+      profile.gpu = fresh.gpu;
+      selTier.value = String(fresh.tier);
+      selRam.value = String(fresh.ram);
+      selAnd.value = String(fresh.android);
+      gpuHint.textContent = "GPU terdeteksi: " + fresh.gpu;
+      saveProfile(fresh);
+      renderAllCards(fresh);
+    });
+  }
+
+  function init() {
+    const profile = loadProfile();
+    mountHardwarePanel(profile);
+    renderAllCards(profile);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
 </body>
 </html>
