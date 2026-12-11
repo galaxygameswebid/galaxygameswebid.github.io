@@ -4325,5 +4325,100 @@ ggInitUpgrade();
   }
 })();
 </script>
+<script id="ggDownloadCounterScript">
+(function() {
+  const LS_KEY = "gg_dl_clicks_v1";
+
+  function getLocalClicks() {
+    try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch (_) { return {}; }
+  }
+
+  function saveLocalClick(id) {
+    const data = getLocalClicks();
+    data[id] = (Number(data[id]) || 0) + 1;
+    try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch (_) {}
+    return data[id];
+  }
+
+  function extractMfKey(href) {
+    const m = (href || "").match(/mediafire\.com\/file\/([a-z0-9]{10,20})/i);
+    return m ? m[1] : null;
+  }
+
+  function slugify(txt) {
+    return (txt || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+  }
+
+  async function fetchMfCount(quickKey) {
+    const target = `https://www.mediafire.com/api/1.5/file/get_info.php?quick_key=${encodeURIComponent(quickKey)}&response_format=json`;
+    const proxies = [
+      `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
+      `https://corsproxy.io/?${encodeURIComponent(target)}`
+    ];
+    for (const url of proxies) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const data = await res.json();
+        const count = Number(data?.response?.file_info?.downloads);
+        if (Number.isFinite(count)) return count;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  function renderBadge(card, count) {
+    if (!count || count <= 0) return;
+    let badge = card.querySelector("[data-gg-dl-badge='1']");
+    if (!badge) {
+      badge = document.createElement("span");
+      badge.setAttribute("data-gg-dl-badge", "1");
+      badge.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;color:#38bdf8;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);padding:2px 8px;border-radius:999px;margin-top:6px;";
+      const sub = card.querySelector(".card-sub") || card.querySelector(".card-title");
+      if (sub && sub.parentElement) sub.parentElement.insertBefore(badge, sub.nextSibling);
+    }
+    badge.textContent = `📥 ${Number(count).toLocaleString("id-ID")}x Diunduh`;
+  }
+
+  async function init() {
+    const cards = Array.from(document.querySelectorAll(".card"));
+    if (!cards.length) return;
+    const localClicks = getLocalClicks();
+
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      const title = (card.querySelector(".card-title")?.textContent || `game-${i}`).trim();
+      const gameId = slugify(title) || `game-${i}`;
+      const links = Array.from(card.querySelectorAll("a[href]"));
+      const keys = [];
+
+      links.forEach(a => {
+        const k = extractMfKey(a.getAttribute("href"));
+        if (k) keys.push(k);
+        if (/btn-apk|btn-data|Download|APK|Data/i.test(a.className + " " + a.textContent)) {
+          a.addEventListener("click", function() {
+            const nextLocal = saveLocalClick(gameId);
+            if (!keys.length) renderBadge(card, nextLocal);
+          });
+        }
+      });
+
+      if (keys.length) {
+        const counts = await Promise.all(keys.map(k => fetchMfCount(k)));
+        const valid = counts.filter(c => c !== null);
+        if (valid.length) renderBadge(card, Math.max(...valid));
+      } else if (localClicks[gameId]) {
+        renderBadge(card, localClicks[gameId]);
+      }
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
 </body>
 </html>
